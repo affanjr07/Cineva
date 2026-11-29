@@ -222,8 +222,11 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Widget _buildIdle() {
-    final history = SearchHistoryStore.instance.items;
-    return ListView(
+    return ListenableBuilder(
+      listenable: SearchHistoryStore.instance,
+      builder: (context, _) {
+        final history = SearchHistoryStore.instance.items;
+        return ListView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.only(
         left: AppSpacing.lg,
@@ -341,6 +344,8 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
         ),
       ],
+    );
+      },
     );
   }
 

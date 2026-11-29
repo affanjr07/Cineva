@@ -4,6 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../services/auth_service.dart';
+import '../../stores/bookmark_store.dart';
+import '../../stores/chat_store.dart';
+import '../../stores/search_history_store.dart';
+import '../../stores/watch_history_store.dart';
+import '../../widgets/movie_recommendations.dart';
 import 'auth_unavailable_screen.dart';
 import 'login_screen.dart';
 
@@ -29,6 +34,11 @@ class _AuthGateState extends State<AuthGate> {
     _subscription = AuthService.instance.authStateChanges?.listen(
       (state) {
         if (!mounted) return;
+        final prevUserId = _session?.user.id;
+        final nextUserId = state.session?.user.id;
+        if (prevUserId != nextUserId) {
+          _clearUserStores();
+        }
         setState(() => _session = state.session);
       },
       onError: (Object _) {
@@ -36,6 +46,14 @@ class _AuthGateState extends State<AuthGate> {
         // network error. A later event will update it again.
       },
     );
+  }
+
+  void _clearUserStores() {
+    BookmarkStore.instance.reset();
+    WatchHistoryStore.instance.reset();
+    ChatStore.instance.reset();
+    SearchHistoryStore.instance.reset();
+    MovieRecommendations.clearCache();
   }
 
   @override
@@ -52,12 +70,13 @@ class _AuthGateState extends State<AuthGate> {
       );
     }
 
+    final session = _session;
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 280),
-      child: _session == null
+      child: session == null
           ? const LoginScreen(key: ValueKey('auth-login'))
           : KeyedSubtree(
-              key: const ValueKey('auth-app'),
+              key: ValueKey('auth-app-${session.user.id}'),
               child: widget.authenticated,
             ),
     );
