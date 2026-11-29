@@ -18,6 +18,11 @@ Future<List<Movie>>? _cachePromise;
 class MovieRecommendations extends StatefulWidget {
   const MovieRecommendations({super.key, this.topGap = AppSpacing.section});
 
+  static void clearCache() {
+    _cachedRecommendations = null;
+    _cachePromise = null;
+  }
+
   final double topGap;
 
   @override

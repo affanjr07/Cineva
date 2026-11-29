@@ -19,6 +19,7 @@ class AuthService {
 
   bool get isReady => _status == AuthStatus.ready;
   String? get configurationIssue => _configurationIssue;
+  SupabaseClient? get client => _status == AuthStatus.ready ? _client : null;
 
   Session? get currentSession => _client?.auth.currentSession;
   User? get currentUser => currentSession?.user;

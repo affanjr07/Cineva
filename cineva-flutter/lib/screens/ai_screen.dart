@@ -71,16 +71,6 @@ class _AiScreenState extends State<AiScreen> {
     );
     setState(() => _loading = true);
 
-    if (!GroqClient.isMovieRelatedQuery(text)) {
-      await Future<void>.delayed(const Duration(milliseconds: 400));
-      if (mounted) setState(() => _loading = false);
-      await ChatStore.instance.addMessage(
-        convId,
-        ChatMessageData(role: 'model', text: GroqClient.offTopicReply),
-      );
-      return;
-    }
-
     final conv = ChatStore.instance.conversations
         .where((c) => c.id == convId)
         .firstOrNull;
@@ -92,13 +82,14 @@ class _AiScreenState extends State<AiScreen> {
         convId,
         ChatMessageData(role: 'model', text: reply),
       );
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Groq AI error: $e');
+      final errorText = GroqClient.isConfigured
+          ? 'Sorry, something went wrong. Please try again.'
+          : 'GROQ_API_KEY belum terbaca. Jalankan ulang aplikasi dengan --dart-define-from-file=.env.';
       await ChatStore.instance.addMessage(
         convId,
-        ChatMessageData(
-          role: 'model',
-          text: 'Sorry, something went wrong. Please try again.',
-        ),
+        ChatMessageData(role: 'model', text: errorText),
       );
     } finally {
       if (mounted) setState(() => _loading = false);

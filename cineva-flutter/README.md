@@ -16,8 +16,9 @@ npm start
 Login, register, dan sesi pengguna memakai Supabase Auth. Password tidak pernah disimpan di tabel aplikasi.
 
 1. Buat project di [Supabase](https://supabase.com/dashboard).
-2. Buka **SQL Editor**, lalu jalankan file:
-   `supabase/migrations/20261030000000_create_profiles.sql`
+2. Buka **SQL Editor**, lalu jalankan kedua file migrasi secara berurutan:
+   - `supabase/migrations/20261030000000_create_profiles.sql`
+   - `supabase/migrations/20261129000000_create_user_sync_tables.sql`
 3. Salin `.env.example` menjadi `.env`, lalu isi:
    - `SUPABASE_URL` — Project URL
    - `SUPABASE_PUBLISHABLE_KEY` — publishable key (atau `SUPABASE_ANON_KEY` untuk project lama)
@@ -55,4 +56,4 @@ flutter build apk --debug --dart-define-from-file=.env --dart-define=API_URL=htt
 
 - `cineva-mobile/` (React Native) sudah dihapus — seluruh fitur di-port ke proyek ini.
 - `.env` berisi rahasia dan tidak di-track git (lihat `.gitignore`). Jangan pernah memakai service-role/secret key Supabase di aplikasi Flutter.
-- Bookmark, riwayat tontonan, dan chat AI masih disimpan secara lokal di perangkat. Yang terhubung ke Supabase saat ini adalah akun, sesi login, dan profil pengguna.
+- Bookmark, riwayat tontonan, riwayat pencarian, dan chat AI sekarang disinkronkan ke Supabase per akun (dengan cache lokal per `userId` di perangkat agar tetap cepat dan aman antar-akun).
