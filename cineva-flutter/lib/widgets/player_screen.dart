@@ -4,8 +4,8 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../theme/app_theme.dart';
 import 'cinema_ui.dart';
 
-const _lk21Referer = 'https://tv12.lk21official.cc/';
-const _ndReferer = 'https://tv9.nontondrama.my/';
+const _lk21Referer = 'https://tv13.lk21official.cc/';
+const _ndReferer = 'https://tv1.nontondrama.vip/';
 
 const _verifySrc =
     'https://videonode.de/iframe3/turbovip/vILA3I5ZutC77TsDN9uYbA';
@@ -188,7 +188,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _controller = controller;
 
     final load = _current!;
-    final referer = load.contains(RegExp('nontondrama\\.(my|click)'))
+    final referer = load.contains(RegExp('nontondrama\\.(my|click|vip)|lk21online\\.de'))
         ? _ndReferer
         : _lk21Referer;
     controller.loadRequest(Uri.parse(load), headers: {'Referer': referer});
@@ -214,7 +214,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (bad) return NavigationDecision.prevent;
     if (u.contains('about:blank')) return NavigationDecision.navigate;
     final ok = RegExp(
-      r'(lk21official\.cc|lk21\.de|videonode\.de|nontondrama\.(my|click)|\.js|\.css|data:|blob:)',
+      r'(lk21official\.cc|lk21\.de|videonode\.de|nontondrama\.(my|click|vip)|lk21online\.de|\.js|\.css|data:|blob:)',
     ).hasMatch(u);
     if (request.isMainFrame && !ok) {
       if (!RegExp(r'(moovweb\.google\.cn|\.mp4|\.m3u8|\.ts\?|\.ts$|\.ts)')

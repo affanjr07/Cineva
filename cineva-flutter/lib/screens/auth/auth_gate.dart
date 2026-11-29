@@ -11,6 +11,7 @@ import '../../stores/watch_history_store.dart';
 import '../../widgets/movie_recommendations.dart';
 import 'auth_unavailable_screen.dart';
 import 'login_screen.dart';
+import 'reset_password_screen.dart';
 
 /// Keeps the authenticated app and the auth flow in sync with the Supabase
 /// session. Persisted sessions are restored before `runApp` is called.
@@ -25,12 +26,16 @@ class AuthGate extends StatefulWidget {
 
 class _AuthGateState extends State<AuthGate> {
   Session? _session;
+  bool _recoveringPassword = false;
   StreamSubscription<AuthState>? _subscription;
 
   @override
   void initState() {
     super.initState();
     _session = AuthService.instance.currentSession;
+    if (_session != null) {
+      AuthService.instance.refreshProfile();
+    }
     _subscription = AuthService.instance.authStateChanges?.listen(
       (state) {
         if (!mounted) return;
@@ -39,7 +44,17 @@ class _AuthGateState extends State<AuthGate> {
         if (prevUserId != nextUserId) {
           _clearUserStores();
         }
-        setState(() => _session = state.session);
+        setState(() {
+          _session = state.session;
+          if (state.event == AuthChangeEvent.passwordRecovery) {
+            _recoveringPassword = true;
+          } else if (state.session == null) {
+            _recoveringPassword = false;
+          }
+        });
+        if (state.session != null) {
+          AuthService.instance.refreshProfile();
+        }
       },
       onError: (Object _) {
         // Keep the last known session if the auth stream reports a transient
@@ -49,6 +64,7 @@ class _AuthGateState extends State<AuthGate> {
   }
 
   void _clearUserStores() {
+    AuthService.instance.clearCachedProfile();
     BookmarkStore.instance.reset();
     WatchHistoryStore.instance.reset();
     ChatStore.instance.reset();
@@ -71,14 +87,27 @@ class _AuthGateState extends State<AuthGate> {
     }
 
     final session = _session;
+    final Widget child;
+    if (_recoveringPassword && session != null) {
+      child = ResetPasswordScreen(
+        key: const ValueKey('auth-recovery'),
+        isRecovery: true,
+        onCompleted: () {
+          if (mounted) setState(() => _recoveringPassword = false);
+        },
+      );
+    } else if (session == null) {
+      child = const LoginScreen(key: ValueKey('auth-login'));
+    } else {
+      child = KeyedSubtree(
+        key: ValueKey('auth-app-${session.user.id}'),
+        child: widget.authenticated,
+      );
+    }
+
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 280),
-      child: session == null
-          ? const LoginScreen(key: ValueKey('auth-login'))
-          : KeyedSubtree(
-              key: ValueKey('auth-app-${session.user.id}'),
-              child: widget.authenticated,
-            ),
+      child: child,
     );
   }
 }

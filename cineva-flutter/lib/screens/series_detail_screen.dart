@@ -8,6 +8,7 @@ import '../stores/watch_history_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/cinema_ui.dart';
 import '../widgets/genre_chip.dart';
+import '../widgets/media_sources.dart';
 import '../widgets/player_screen.dart';
 import '../widgets/rating_badge.dart';
 import '../widgets/states.dart';
@@ -96,7 +97,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     final target = p2p.isNotEmpty
         ? p2p.first
         : (urls.isNotEmpty ? urls.first : null);
-    final pageUrl = 'https://tv9.nontondrama.my/${widget.id}';
+    final pageUrl = 'https://tv1.nontondrama.vip/${widget.id}';
     if (target != null) {
       Navigator.of(context).push(
         MaterialPageRoute(
@@ -114,8 +115,22 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
       MaterialPageRoute(
         builder: (_) => PlayerScreen(
           url: stream.url,
-          page: 'https://tv9.nontondrama.my/${widget.id}',
+          page: 'https://tv1.nontondrama.vip/${widget.id}',
         ),
+      ),
+    );
+  }
+
+  void _openDownloads() {
+    final series = _seriesData;
+    if (series == null) return;
+    showDownloadsSheet(
+      context: context,
+      title: '${series.title} (S$_selectedSeason E$_selectedEpisode)',
+      loader: () => _series.getSeriesDownloads(
+        series.id,
+        season: _selectedSeason,
+        episode: _selectedEpisode,
       ),
     );
   }
@@ -281,7 +296,9 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.md),
+                      const SizedBox(width: AppSpacing.sm),
+                      DownloadActionButton(onTap: _openDownloads),
+                      const SizedBox(width: AppSpacing.sm),
                       _SaveAction(
                         active: inList,
                         onTap: () async {
@@ -398,7 +415,12 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                   if (_showStreams && _streams.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xxxl),
                     _section('Choose a source', eyebrow: 'STREAM'),
-                    ..._streams.map((stream) => _streamTile(stream)),
+                    ..._streams.map(
+                      (stream) => StreamSourceTile(
+                        stream: stream,
+                        onTap: () => _selectStream(stream),
+                      ),
+                    ),
                   ],
                   if (series.genres.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xxxl),
@@ -437,68 +459,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _streamTile(StreamSource stream) {
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => _selectStream(stream),
-        child: Container(
-          margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.13),
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-                alignment: Alignment.center,
-                child: const Icon(
-                  Icons.play_arrow_rounded,
-                  size: 20,
-                  color: AppColors.primarySoft,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      stream.provider,
-                      style: AppType.body.copyWith(
-                        color: AppColors.text,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (stream.resolutions.isNotEmpty)
-                      Text(
-                        stream.resolutions.join(' · '),
-                        style: AppType.bodySmall,
-                      ),
-                  ],
-                ),
-              ),
-              const Icon(
-                Icons.open_in_new_rounded,
-                size: 17,
-                color: AppColors.primarySoft,
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

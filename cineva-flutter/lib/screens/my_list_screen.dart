@@ -1,6 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../screens/auth/auth_validators.dart';
+import '../screens/auth/reset_password_screen.dart';
 import '../screens/movie_detail_screen.dart';
 import '../screens/series_detail_screen.dart';
 import '../services/auth_service.dart';
@@ -22,6 +24,14 @@ class MyListScreen extends StatefulWidget {
 
 class _MyListScreenState extends State<MyListScreen> {
   int _selectedTab = 0; // 0 = saved, 1 = watch history
+
+  @override
+  void initState() {
+    super.initState();
+    AuthService.instance.refreshProfile().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
 
   late final _libraryListenable = Listenable.merge([
     BookmarkStore.instance,
@@ -263,8 +273,107 @@ class _MyListScreenState extends State<MyListScreen> {
     );
   }
 
+  Future<void> _editProfileName() async {
+    final nameCtrl = TextEditingController(
+      text: AuthService.instance.displayName,
+    );
+    final dialogKey = GlobalKey<FormState>();
+    var saving = false;
+    String? dialogError;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              backgroundColor: AppColors.surface,
+              title: const Text('Edit display name', style: AppType.h3),
+              content: Form(
+                key: dialogKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (dialogError != null) ...[
+                      Text(
+                        dialogError!,
+                        style: AppType.bodySmall.copyWith(
+                          color: AppColors.error,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
+                    TextFormField(
+                      controller: nameCtrl,
+                      validator: AuthValidators.fullName,
+                      textCapitalization: TextCapitalization.words,
+                      style: AppType.body.copyWith(color: AppColors.text),
+                      decoration: const InputDecoration(hintText: 'Your name'),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: saving
+                      ? null
+                      : () => Navigator.of(dialogContext).pop(),
+                  child: const Text(
+                    'Cancel',
+                    style: TextStyle(color: AppColors.textMuted),
+                  ),
+                ),
+                FilledButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          if (!(dialogKey.currentState?.validate() ?? false)) {
+                            return;
+                          }
+                          setDialogState(() {
+                            saving = true;
+                            dialogError = null;
+                          });
+                          try {
+                            await AuthService.instance.updateProfile(
+                              fullName: nameCtrl.text,
+                            );
+                            if (dialogContext.mounted) {
+                              Navigator.of(dialogContext).pop();
+                            }
+                            if (mounted) {
+                              setState(() {});
+                              ScaffoldMessenger.of(this.context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Profile name updated.'),
+                                ),
+                              );
+                            }
+                          } catch (error) {
+                            setDialogState(() {
+                              saving = false;
+                              dialogError = AuthService.instance.friendlyError(
+                                error,
+                              );
+                            });
+                          }
+                        },
+                  child: Text(saving ? 'Saving...' : 'Save'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    nameCtrl.dispose();
+  }
+
   Future<void> _showAccountSheet() async {
     final auth = AuthService.instance;
+    await auth.refreshProfile();
+    if (!mounted) return;
     final name = auth.displayName;
     final email = auth.currentUser?.email ?? '';
 
@@ -353,7 +462,45 @@ class _MyListScreenState extends State<MyListScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: AppSpacing.xxl),
+              const SizedBox(height: AppSpacing.lg),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.of(sheetContext).pop();
+                        _editProfileName();
+                      },
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      label: const Text('Edit name'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.text,
+                        side: const BorderSide(color: AppColors.border),
+                        minimumSize: const Size(48, 48),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.of(sheetContext).pop();
+                        Navigator.of(context).push(
+                          cinevaPageRoute(const ResetPasswordScreen()),
+                        );
+                      },
+                      icon: const Icon(Icons.lock_reset_rounded, size: 18),
+                      label: const Text('Password'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.text,
+                        side: const BorderSide(color: AppColors.border),
+                        minimumSize: const Size(48, 48),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
               OutlinedButton.icon(
                 onPressed: () async {
                   Navigator.of(sheetContext).pop();
