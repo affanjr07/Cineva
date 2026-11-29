@@ -4,7 +4,7 @@ import 'supabase_config.dart';
 
 enum AuthStatus { unconfigured, ready, failed }
 
-/// Small singleton wrapper around Supabase Auth.
+/// Small singleton wrapper around Supabase Auth and `public.profiles`.
 ///
 /// Passwords are handled entirely by Supabase Auth. The app never stores or
 /// reads password hashes itself.
@@ -13,9 +13,13 @@ class AuthService {
 
   static final AuthService instance = AuthService._();
 
+  static const resetRedirectUrl = 'cineva://reset-callback';
+
   AuthStatus _status = AuthStatus.unconfigured;
   SupabaseClient? _client;
   String? _configurationIssue;
+  String? _profileFullName;
+  String? _profileUserId;
 
   bool get isReady => _status == AuthStatus.ready;
   String? get configurationIssue => _configurationIssue;
@@ -26,6 +30,11 @@ class AuthService {
   Stream<AuthState>? get authStateChanges => _client?.auth.onAuthStateChange;
 
   String get displayName {
+    final profileName = _profileUserId == currentUser?.id
+        ? (_profileFullName?.trim() ?? '')
+        : '';
+    if (profileName.isNotEmpty) return profileName;
+
     final metadataName = currentUser?.userMetadata?['full_name'];
     final name = metadataName?.toString().trim() ?? '';
     if (name.isNotEmpty) return name;
@@ -33,6 +42,11 @@ class AuthService {
     final email = currentUser?.email ?? '';
     if (email.contains('@')) return email.split('@').first;
     return 'Cineva user';
+  }
+
+  void clearCachedProfile() {
+    _profileFullName = null;
+    _profileUserId = null;
   }
 
   Future<void> initialize() async {
@@ -69,6 +83,27 @@ class AuthService {
     }
   }
 
+  Future<void> refreshProfile() async {
+    final client = _client;
+    final user = currentUser;
+    if (client == null || user == null) {
+      clearCachedProfile();
+      return;
+    }
+    try {
+      final row = await client
+          .from('profiles')
+          .select('full_name')
+          .eq('id', user.id)
+          .maybeSingle();
+      if (currentUser?.id != user.id) return;
+      _profileUserId = user.id;
+      _profileFullName = row?['full_name'] as String?;
+    } catch (_) {
+      // Keep metadata fallback if profiles table query fails or is offline.
+    }
+  }
+
   Future<AuthResponse> signIn({
     required String email,
     required String password,
@@ -91,7 +126,41 @@ class AuthService {
     );
   }
 
-  Future<void> signOut() => _requireClient().auth.signOut();
+  Future<void> resetPassword({required String email}) {
+    return _requireClient().auth.resetPasswordForEmail(
+      email.trim(),
+      redirectTo: resetRedirectUrl,
+    );
+  }
+
+  Future<void> updateProfile({required String fullName}) async {
+    final client = _requireClient();
+    final user = currentUser;
+    if (user == null) {
+      throw StateError('No signed-in user.');
+    }
+    final trimmed = fullName.trim();
+    await client.auth.updateUser(
+      UserAttributes(data: {'full_name': trimmed}),
+    );
+    await client.from('profiles').upsert({
+      'id': user.id,
+      'full_name': trimmed,
+    });
+    _profileUserId = user.id;
+    _profileFullName = trimmed;
+  }
+
+  Future<void> updatePassword({required String newPassword}) async {
+    await _requireClient().auth.updateUser(
+      UserAttributes(password: newPassword),
+    );
+  }
+
+  Future<void> signOut() async {
+    clearCachedProfile();
+    await _requireClient().auth.signOut();
+  }
 
   SupabaseClient _requireClient() {
     final client = _client;
@@ -117,6 +186,8 @@ class AuthService {
           return 'Enter a valid email address.';
         case 'over_email_send_rate_limit':
           return 'Too many emails were sent. Please try again later.';
+        case 'same_password':
+          return 'New password must be different from your current password.';
       }
 
       if (error.message.toLowerCase().contains('invalid login credentials')) {

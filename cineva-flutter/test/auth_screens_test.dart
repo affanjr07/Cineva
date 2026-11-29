@@ -1,5 +1,6 @@
 import 'package:cineva_flutter/screens/auth/login_screen.dart';
 import 'package:cineva_flutter/screens/auth/register_screen.dart';
+import 'package:cineva_flutter/screens/auth/reset_password_screen.dart';
 import 'package:cineva_flutter/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,5 +41,30 @@ void main() {
     expect(find.text('Create your account'), findsOneWidget);
     expect(find.text('Full name'), findsOneWidget);
     expect(find.text('Confirm password'), findsOneWidget);
+  });
+
+  testWidgets('login screen exposes forgot password dialog', (tester) async {
+    await tester.pumpWidget(_authApp(const LoginScreen()));
+
+    final forgotBtn = find.text('Forgot password?');
+    expect(forgotBtn, findsOneWidget);
+    await tester.tap(forgotBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Reset password'), findsOneWidget);
+    expect(find.text('Send link'), findsOneWidget);
+  });
+
+  testWidgets('reset password screen validates matching passwords', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_authApp(const ResetPasswordScreen()));
+
+    expect(find.text('Set new password'), findsOneWidget);
+    await tester.tap(find.text('Update password'));
+    await tester.pump();
+
+    expect(find.text('Password is required.'), findsOneWidget);
+    expect(find.text('Confirm your password.'), findsOneWidget);
   });
 }

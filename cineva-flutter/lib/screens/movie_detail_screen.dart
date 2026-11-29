@@ -8,6 +8,7 @@ import '../stores/watch_history_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/cinema_ui.dart';
 import '../widgets/genre_chip.dart';
+import '../widgets/media_sources.dart';
 import '../widgets/player_screen.dart';
 import '../widgets/rating_badge.dart';
 import '../widgets/states.dart';
@@ -94,7 +95,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     final target = p2p.isNotEmpty
         ? p2p.first
         : (urls.isNotEmpty ? urls.first : null);
-    final host = isSeries ? 'https://tv9.nontondrama.my' : 'https://lk21.de';
+    final host = isSeries
+        ? 'https://tv1.nontondrama.vip'
+        : 'https://tv13.lk21official.cc';
     final pageUrl = '$host/$id';
     if (target != null) {
       Navigator.of(context).push(
@@ -106,6 +109,37 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       Navigator.of(context)
           .push(MaterialPageRoute(builder: (_) => PlayerScreen(url: pageUrl)));
     }
+  }
+
+  void _selectStream(StreamSource stream) {
+    final movie = _movie;
+    if (movie == null) return;
+    WatchHistoryStore.instance.addItem(
+      WatchHistoryItem(
+        id: movie.id,
+        title: movie.title,
+        posterImg: _heroPoster,
+        type: 'movie',
+      ),
+    );
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PlayerScreen(
+          url: stream.url,
+          page: 'https://tv13.lk21official.cc/${movie.id}',
+        ),
+      ),
+    );
+  }
+
+  void _openDownloads() {
+    final movie = _movie;
+    if (movie == null) return;
+    showDownloadsSheet(
+      context: context,
+      title: movie.title,
+      loader: () => _movies.getMovieDownloads(movie.id),
+    );
   }
 
   @override
@@ -261,7 +295,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.md),
+                      const SizedBox(width: AppSpacing.sm),
+                      DownloadActionButton(onTap: _openDownloads),
+                      const SizedBox(width: AppSpacing.sm),
                       _SaveAction(
                         active: inList,
                         onTap: () async {
@@ -278,6 +314,16 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                       ),
                     ],
                   ),
+                  if (_streams.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xxxl),
+                    _section('Choose a source', eyebrow: 'STREAM'),
+                    ..._streams.map(
+                      (stream) => StreamSourceTile(
+                        stream: stream,
+                        onTap: () => _selectStream(stream),
+                      ),
+                    ),
+                  ],
                   if (movie.trailerUrl.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xxxl),
                     _section('Official trailer', eyebrow: 'WATCH'),
