@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../api/groq_client.dart';
+import '../services/auth_service.dart';
 import '../stores/chat_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/chat_input.dart';
@@ -26,13 +27,20 @@ class _AiScreenState extends State<AiScreen> {
     super.initState();
     ChatStore.instance.load();
     ChatStore.instance.addListener(_onStoreChanged);
+    AuthService.instance.addListener(_onAuthChanged);
+    AuthService.instance.refreshProfile();
   }
 
   @override
   void dispose() {
     ChatStore.instance.removeListener(_onStoreChanged);
+    AuthService.instance.removeListener(_onAuthChanged);
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _onAuthChanged() {
+    if (mounted) setState(() {});
   }
 
   void _onStoreChanged() {
@@ -69,7 +77,10 @@ class _AiScreenState extends State<AiScreen> {
     final history = (conv?.messages ?? []).map((m) => m).toList(growable: true);
 
     try {
-      final reply = await GroqClient.sendChatMessage(history);
+      final reply = await GroqClient.sendChatMessage(
+        history,
+        userName: AuthService.instance.displayName,
+      );
       await ChatStore.instance.addMessage(
         convId,
         ChatMessageData(role: 'model', text: reply),
@@ -374,6 +385,12 @@ class _AiScreenState extends State<AiScreen> {
   }
 
   Widget _welcome() {
+    final rawName = AuthService.instance.displayName.trim();
+    final hasName = rawName.isNotEmpty && rawName != 'Cineva user';
+    final greeting = hasName
+        ? 'What should we\nwatch tonight, $rawName?'
+        : 'What should we\nwatch tonight?';
+
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
@@ -383,7 +400,7 @@ class _AiScreenState extends State<AiScreen> {
           AppSpacing.xxl,
         ),
         child: Text(
-          'What should we\nwatch tonight?',
+          greeting,
           style: AppType.h1.copyWith(
             fontSize: 30,
             height: 1.08,

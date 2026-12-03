@@ -47,7 +47,19 @@ class GroqClient {
       '- Max 5 rekomendasi per respons. Setiap rekomendasi: judul + alasan singkat dalam 1 baris.\n'
       '- Jawab ringkas dan cepat (max 150 kata).';
 
-  static Future<String> sendChatMessage(List<ChatMessageData> messages) async {
+  static String _buildSystemPrompt({String? userName}) {
+    final trimmedName = userName?.trim() ?? '';
+    final userContext =
+        trimmedName.isNotEmpty && trimmedName != 'Cineva user'
+        ? '\nPENGGUNA:\n- Nama pengguna saat ini adalah "$trimmedName". Sapa atau sebut namanya secara natural saat cocok (misalnya saat menyapa balik atau membuka rekomendasi, seperti "Halo $trimmedName!" atau "Buat kamu $trimmedName..."), jangan berlebihan di setiap kalimat.\n'
+        : '';
+    return '$_systemPrompt$userContext';
+  }
+
+  static Future<String> sendChatMessage(
+    List<ChatMessageData> messages, {
+    String? userName,
+  }) async {
     final apiKey = _groqApiKey.trim();
     if (apiKey.isEmpty) {
       throw Exception('Groq AI API key not configured. Add GROQ_API_KEY to .env');
@@ -56,7 +68,7 @@ class GroqClient {
     final model = _groqModel.trim().isNotEmpty ? _groqModel.trim() : _defaultModel;
 
     final groqMessages = <Map<String, String>>[
-      {'role': 'system', 'content': _systemPrompt},
+      {'role': 'system', 'content': _buildSystemPrompt(userName: userName)},
       ...messages.map(
         (m) => {
           'role': m.role == 'user' ? 'user' : 'assistant',

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'supabase_config.dart';
@@ -8,7 +9,7 @@ enum AuthStatus { unconfigured, ready, failed }
 ///
 /// Passwords are handled entirely by Supabase Auth. The app never stores or
 /// reads password hashes itself.
-class AuthService {
+class AuthService extends ChangeNotifier {
   AuthService._();
 
   static final AuthService instance = AuthService._();
@@ -47,6 +48,7 @@ class AuthService {
   void clearCachedProfile() {
     _profileFullName = null;
     _profileUserId = null;
+    notifyListeners();
   }
 
   Future<void> initialize() async {
@@ -99,6 +101,7 @@ class AuthService {
       if (currentUser?.id != user.id) return;
       _profileUserId = user.id;
       _profileFullName = row?['full_name'] as String?;
+      notifyListeners();
     } catch (_) {
       // Keep metadata fallback if profiles table query fails or is offline.
     }
@@ -149,6 +152,7 @@ class AuthService {
     });
     _profileUserId = user.id;
     _profileFullName = trimmed;
+    notifyListeners();
   }
 
   Future<void> updatePassword({required String newPassword}) async {
