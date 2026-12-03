@@ -20,15 +20,6 @@ class _AiScreenState extends State<AiScreen> {
   bool _showHistory = false;
   final _scrollController = ScrollController();
 
-  static const _suggestions = [
-    (Icons.movie_filter_rounded, 'Recommend me a movie'),
-    (Icons.travel_explore_rounded, 'I forgot the title...'),
-    (Icons.nightlight_round, 'Good movies for tonight'),
-    (Icons.favorite_rounded, 'Romantic movies'),
-    (Icons.local_fire_department_rounded, 'Scary horror movies'),
-    (Icons.public_rounded, 'Best Korean dramas'),
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -424,95 +415,68 @@ class _AiScreenState extends State<AiScreen> {
   }
 
   Widget _welcome() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final cardWidth =
-            (constraints.maxWidth - AppSpacing.xxl * 2 - AppSpacing.sm) / 2;
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.xxl,
-            AppSpacing.xxxl,
-            AppSpacing.xxl,
-            AppSpacing.xxl,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Container(
-                width: 88,
-                height: 88,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [AppColors.secondaryDeep, Color(0xFF172554)],
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.xxl,
+          AppSpacing.xxxl,
+          AppSpacing.xxl,
+          AppSpacing.xxl,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 88,
+              height: 88,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [AppColors.secondaryDeep, Color(0xFF172554)],
+                ),
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(
+                  color: AppColors.secondarySoft.withValues(alpha: 0.24),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.secondary.withValues(alpha: 0.28),
+                    blurRadius: 42,
+                    offset: const Offset(0, 16),
                   ),
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(
-                    color: AppColors.secondarySoft.withValues(alpha: 0.24),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.secondary.withValues(alpha: 0.28),
-                      blurRadius: 42,
-                      offset: const Offset(0, 16),
-                    ),
-                  ],
-                ),
-                alignment: Alignment.center,
-                child: const Icon(
-                  Icons.auto_awesome_rounded,
-                  size: 38,
-                  color: AppColors.secondarySoft,
-                ),
+                ],
               ),
-              const SizedBox(height: AppSpacing.xxl),
-              Text(
-                'What should we\nwatch tonight?',
-                style: AppType.h1.copyWith(
-                  fontSize: 30,
-                  height: 1.08,
-                  letterSpacing: -0.8,
-                ),
-                textAlign: TextAlign.center,
+              alignment: Alignment.center,
+              child: const Icon(
+                Icons.auto_awesome_rounded,
+                size: 38,
+                color: AppColors.secondarySoft,
               ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                'Describe a mood, a scene, or a half-remembered title. '
-                'Cineva AI will find the match.',
-                style: AppType.body.copyWith(
-                  color: AppColors.textSecondary,
-                  height: 1.55,
-                ),
-                textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppSpacing.xxl),
+            Text(
+              'What should we\nwatch tonight?',
+              style: AppType.h1.copyWith(
+                fontSize: 30,
+                height: 1.08,
+                letterSpacing: -0.8,
               ),
-              const SizedBox(height: AppSpacing.xxxl),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'TRY ASKING',
-                  style: AppType.caption.copyWith(color: AppColors.primarySoft),
-                ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Describe a mood, a scene, or a half-remembered title. '
+              'Cineva AI will find the match.',
+              style: AppType.body.copyWith(
+                color: AppColors.textSecondary,
+                height: 1.55,
               ),
-              const SizedBox(height: AppSpacing.md),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: _suggestions
-                    .map(
-                      (s) => _SuggestionTile(
-                        width: cardWidth,
-                        icon: s.$1,
-                        text: s.$2,
-                        onTap: () => _handleSend(s.$2),
-                      ),
-                    )
-                    .toList(),
-              ),
-            ],
-          ),
-        );
-      },
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -525,62 +489,6 @@ class _AiScreenState extends State<AiScreen> {
         if (index == messages.length) return const _TypingIndicator();
         return ChatMessageBubble(message: messages[index]);
       },
-    );
-  }
-}
-
-class _SuggestionTile extends StatelessWidget {
-  const _SuggestionTile({
-    required this.width,
-    required this.icon,
-    required this.text,
-    required this.onTap,
-  });
-
-  final double width;
-  final IconData icon;
-  final String text;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: text,
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          child: Container(
-            width: width,
-            constraints: const BoxConstraints(minHeight: 88),
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, size: 20, color: AppColors.secondarySoft),
-                const SizedBox(height: AppSpacing.sm + 2),
-                Text(
-                  text,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppType.bodySmall.copyWith(
-                    color: AppColors.text,
-                    height: 1.35,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
