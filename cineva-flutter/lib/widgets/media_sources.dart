@@ -91,9 +91,9 @@ class DownloadActionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Download links',
+      label: 'Tautan unduhan',
       child: Tooltip(
-        message: 'Download',
+        message: 'Unduh',
         child: Material(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -149,7 +149,7 @@ Future<void> showDownloadsSheet({
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'DOWNLOAD',
+                  'UNDUH',
                   style: AppType.caption.copyWith(color: AppColors.primarySoft),
                 ),
                 const SizedBox(height: 4),
@@ -175,7 +175,7 @@ Future<void> showDownloadsSheet({
                       vertical: AppSpacing.lg,
                     ),
                     child: Text(
-                      'Failed to load download links. Please try again later.',
+                      'Gagal memuat tautan unduhan. Silakan coba lagi nanti.',
                       style: AppType.bodySmall.copyWith(color: AppColors.error),
                     ),
                   )
@@ -185,7 +185,7 @@ Future<void> showDownloadsSheet({
                       vertical: AppSpacing.lg,
                     ),
                     child: Text(
-                      'No download links available for this title.',
+                      'Belum ada tautan unduhan untuk judul ini.',
                       style: AppType.bodySmall.copyWith(
                         color: AppColors.textSecondary,
                       ),
@@ -286,7 +286,7 @@ Future<void> _openExternalDownload(BuildContext context, String rawUrl) async {
   final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
   if (!launched && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Could not open download link.')),
+      const SnackBar(content: Text('Tidak dapat membuka tautan unduhan.')),
     );
   }
 }

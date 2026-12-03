@@ -43,7 +43,7 @@ class _MovieRowState extends State<MovieRow> {
             title: widget.title,
             eyebrow: widget.eyebrow,
             trailing: widget.data.length > 1
-                ? Text('${widget.data.length} TITLES', style: AppType.caption)
+                ? Text('${widget.data.length} JUDUL', style: AppType.caption)
                 : null,
           ),
           const SizedBox(height: AppSpacing.md),
@@ -66,7 +66,7 @@ class _MovieRowState extends State<MovieRow> {
                     child: Center(
                       child: Semantics(
                         button: true,
-                        label: 'Show more ${widget.title}',
+                        label: 'Lihat selengkapnya ${widget.title}',
                         child: Material(
                           color: AppColors.surfaceLight,
                           shape: const CircleBorder(),

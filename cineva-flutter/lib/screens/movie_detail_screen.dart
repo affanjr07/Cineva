@@ -53,7 +53,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() => _error = 'Failed to load movie details.');
+      setState(() => _error = 'Gagal memuat detail film.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -148,7 +148,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       return Scaffold(
         backgroundColor: AppColors.background,
         appBar: AppBar(),
-        body: const LoadingState(label: 'Loading movie details'),
+        body: const LoadingState(label: 'Memuat detail film'),
       );
     }
     if (_error != null || _movie == null) {
@@ -156,7 +156,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         backgroundColor: AppColors.background,
         appBar: AppBar(),
         body: ErrorState(
-          message: _error ?? 'Movie not found.',
+          message: _error ?? 'Film tidak ditemukan.',
           onRetry: _fetch,
         ),
       );
@@ -210,7 +210,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                   left: AppSpacing.lg,
                   child: CinemaIconButton(
                     icon: Icons.arrow_back_rounded,
-                    tooltip: 'Back',
+                    tooltip: 'Kembali',
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ),
@@ -286,7 +286,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                         child: FilledButton.icon(
                           onPressed: _watch,
                           icon: const Icon(Icons.play_arrow_rounded, size: 23),
-                          label: const Text('Play now'),
+                          label: const Text('Putar sekarang'),
                           style: FilledButton.styleFrom(
                             minimumSize: const Size(48, 56),
                             shape: RoundedRectangleBorder(
@@ -316,7 +316,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                   ),
                   if (_streams.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xxxl),
-                    _section('Choose a source', eyebrow: 'STREAM'),
+                    _section('Pilih server', eyebrow: 'STREAMING'),
                     ..._streams.map(
                       (stream) => StreamSourceTile(
                         stream: stream,
@@ -326,7 +326,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                   ],
                   if (movie.trailerUrl.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xxxl),
-                    _section('Official trailer', eyebrow: 'WATCH'),
+                    _section('Trailer resmi', eyebrow: 'TONTON'),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(AppRadius.lg),
                       child: TrailerPlayer(url: movie.trailerUrl),
@@ -334,7 +334,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                   ],
                   if (movie.genres.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xxxl),
-                    _section('Genres'),
+                    _section('Genre'),
                     Wrap(
                       spacing: AppSpacing.sm,
                       runSpacing: AppSpacing.sm,
@@ -345,22 +345,22 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                   ],
                   if (movie.synopsis.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xxxl),
-                    _section('Storyline'),
+                    _section('Sinopsis'),
                     Text(movie.synopsis, style: _detailStyle()),
                   ],
                   if (movie.directors.isNotEmpty ||
                       movie.casts.isNotEmpty ||
                       movie.countries.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xxxl),
-                    _section('Details'),
+                    _section('Detail'),
                     _InfoPanel(
                       rows: [
                         if (movie.directors.isNotEmpty)
-                          ('Director', movie.directors.join(', ')),
+                          ('Sutradara', movie.directors.join(', ')),
                         if (movie.casts.isNotEmpty)
-                          ('Cast', movie.casts.join(', ')),
+                          ('Pemeran', movie.casts.join(', ')),
                         if (movie.countries.isNotEmpty)
-                          ('Country', movie.countries.join(', ')),
+                          ('Negara', movie.countries.join(', ')),
                       ],
                     ),
                   ],
@@ -487,9 +487,9 @@ class _SaveButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: active ? 'Remove from My List' : 'Add to My List',
+      label: active ? 'Hapus dari Daftar Saya' : 'Tambah ke Daftar Saya',
       child: Tooltip(
-        message: active ? 'Remove from My List' : 'Add to My List',
+        message: active ? 'Hapus dari Daftar Saya' : 'Tambah ke Daftar Saya',
         child: Material(
           color: active ? AppColors.primary : const Color(0x66050B14),
           shape: const CircleBorder(),
@@ -530,7 +530,7 @@ class _SaveAction extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: active ? 'Remove from My List' : 'Add to My List',
+      label: active ? 'Hapus dari Daftar Saya' : 'Tambah ke Daftar Saya',
       child: Material(
         color: active
             ? AppColors.primary.withValues(alpha: 0.14)

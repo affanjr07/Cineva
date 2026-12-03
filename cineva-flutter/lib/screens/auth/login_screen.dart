@@ -72,7 +72,7 @@ class _LoginScreenState extends State<LoginScreen> {
           builder: (context, setDialogState) {
             return AlertDialog(
               backgroundColor: AppColors.surface,
-              title: const Text('Reset password', style: AppType.h3),
+              title: const Text('Atur ulang kata sandi', style: AppType.h3),
               content: Form(
                 key: dialogFormKey,
                 child: Column(
@@ -80,8 +80,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Enter your account email and we will send a password '
-                      'reset link.',
+                      'Masukkan email akunmu dan kami akan mengirimkan tautan pengaturan '
+                      'ulang kata sandi.',
                       style: AppType.bodySmall.copyWith(
                         color: AppColors.textSecondary,
                       ),
@@ -102,7 +102,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       validator: AuthValidators.email,
                       style: AppType.body.copyWith(color: AppColors.text),
                       decoration: const InputDecoration(
-                        hintText: 'you@example.com',
+                        hintText: 'kamu@contoh.com',
                       ),
                     ),
                   ],
@@ -114,7 +114,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ? null
                       : () => Navigator.of(dialogContext).pop(),
                   child: const Text(
-                    'Cancel',
+                    'Batal',
                     style: TextStyle(color: AppColors.textMuted),
                   ),
                 ),
@@ -141,7 +141,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ScaffoldMessenger.of(this.context).showSnackBar(
                                 const SnackBar(
                                   content: Text(
-                                    'Password reset email sent. Check your inbox.',
+                                    'Email atur ulang kata sandi terkirim. Periksa kotak masukmu.',
                                   ),
                                 ),
                               );
@@ -155,7 +155,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             });
                           }
                         },
-                  child: Text(sending ? 'Sending...' : 'Send link'),
+                  child: Text(sending ? 'Mengirim...' : 'Kirim tautan'),
                 ),
               ],
             );
@@ -175,11 +175,11 @@ class _LoginScreenState extends State<LoginScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const AuthHeader(
-              eyebrow: 'Sign in',
-              title: 'Welcome back',
+              eyebrow: 'Masuk',
+              title: 'Selamat datang kembali',
               subtitle:
-                  'Sign in to continue watching and keep your watchlist in '
-                  'sync.',
+                  'Masuk untuk melanjutkan menonton dan menjaga daftar '
+                  'tontonanmu tetap sinkron.',
             ),
             const SizedBox(height: AppSpacing.xxxl),
             if (_error != null) ...[
@@ -189,7 +189,7 @@ class _LoginScreenState extends State<LoginScreen> {
             AuthTextField(
               controller: _emailController,
               label: 'Email',
-              hint: 'you@example.com',
+              hint: 'kamu@contoh.com',
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.email],
@@ -198,15 +198,17 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: AppSpacing.lg),
             AuthTextField(
               controller: _passwordController,
-              label: 'Password',
-              hint: 'Your password',
+              label: 'Kata sandi',
+              hint: 'Kata sandi kamu',
               obscureText: _obscurePassword,
               textInputAction: TextInputAction.done,
               autofillHints: const [AutofillHints.password],
               validator: AuthValidators.password,
               onFieldSubmitted: (_) => _submit(),
               suffixIcon: IconButton(
-                tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                tooltip: _obscurePassword
+                    ? 'Tampilkan kata sandi'
+                    : 'Sembunyikan kata sandi',
                 onPressed: () {
                   setState(() => _obscurePassword = !_obscurePassword);
                 },
@@ -224,7 +226,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: TextButton(
                 onPressed: _loading ? null : _openForgotPassword,
                 child: Text(
-                  'Forgot password?',
+                  'Lupa kata sandi?',
                   style: AppType.bodySmall.copyWith(
                     color: AppColors.primarySoft,
                     fontWeight: FontWeight.w600,
@@ -234,7 +236,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: AppSpacing.lg),
             AuthPrimaryButton(
-              label: 'Sign in',
+              label: 'Masuk',
               loading: _loading,
               onPressed: _submit,
             ),
@@ -244,7 +246,7 @@ class _LoginScreenState extends State<LoginScreen> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  'New to Cineva?',
+                  'Baru di Cineva?',
                   style: AppType.bodySmall.copyWith(
                     color: AppColors.textSecondary,
                   ),
@@ -252,7 +254,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 TextButton(
                   onPressed: _loading ? null : _openRegister,
                   child: Text(
-                    'Create account',
+                    'Buat akun',
                     style: AppType.bodySmall.copyWith(
                       color: AppColors.primarySoft,
                       fontWeight: FontWeight.w700,

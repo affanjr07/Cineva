@@ -56,7 +56,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'Account created. Check your email to confirm it, then sign in.',
+              'Akun berhasil dibuat. Periksa email kamu untuk konfirmasi, lalu masuk.',
             ),
           ),
         );
@@ -82,11 +82,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const AuthHeader(
-              eyebrow: 'Join Cineva',
-              title: 'Create your account',
+              eyebrow: 'Gabung Cineva',
+              title: 'Buat akun kamu',
               subtitle:
-                  'Save films, follow every episode, and keep your watchlist '
-                  'in sync across devices.',
+                  'Simpan film, ikuti setiap episode, dan sinkronkan daftar '
+                  'tontonanmu di berbagai perangkat.',
             ),
             const SizedBox(height: AppSpacing.xxxl),
             if (_error != null) ...[
@@ -95,8 +95,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ],
             AuthTextField(
               controller: _nameController,
-              label: 'Full name',
-              hint: 'Your name',
+              label: 'Nama lengkap',
+              hint: 'Nama kamu',
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.name],
               validator: AuthValidators.fullName,
@@ -105,7 +105,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             AuthTextField(
               controller: _emailController,
               label: 'Email',
-              hint: 'you@example.com',
+              hint: 'kamu@contoh.com',
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.email],
@@ -114,14 +114,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
             const SizedBox(height: AppSpacing.lg),
             AuthTextField(
               controller: _passwordController,
-              label: 'Password',
-              hint: 'At least 8 characters',
+              label: 'Kata sandi',
+              hint: 'Minimal 8 karakter',
               obscureText: _obscurePassword,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.newPassword],
               validator: AuthValidators.newPassword,
               suffixIcon: IconButton(
-                tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                tooltip: _obscurePassword ? 'Tampilkan kata sandi' : 'Sembunyikan kata sandi',
                 onPressed: () {
                   setState(() => _obscurePassword = !_obscurePassword);
                 },
@@ -137,8 +137,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             const SizedBox(height: AppSpacing.lg),
             AuthTextField(
               controller: _confirmController,
-              label: 'Confirm password',
-              hint: 'Repeat your password',
+              label: 'Konfirmasi kata sandi',
+              hint: 'Ulangi kata sandi kamu',
               obscureText: _obscurePassword,
               textInputAction: TextInputAction.done,
               autofillHints: const [AutofillHints.newPassword],
@@ -150,7 +150,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ),
             const SizedBox(height: AppSpacing.xxl + 4),
             AuthPrimaryButton(
-              label: 'Create account',
+              label: 'Buat akun',
               loading: _loading,
               onPressed: _submit,
             ),
@@ -160,7 +160,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  'Already have an account?',
+                  'Sudah punya akun?',
                   style: AppType.bodySmall.copyWith(
                     color: AppColors.textSecondary,
                   ),
@@ -170,7 +170,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ? null
                       : () => Navigator.of(context).pop(),
                   child: Text(
-                    'Sign in',
+                    'Masuk',
                     style: AppType.bodySmall.copyWith(
                       color: AppColors.primarySoft,
                       fontWeight: FontWeight.w700,

@@ -72,7 +72,7 @@ class _SearchScreenState extends State<SearchScreen> {
       SearchHistoryStore.instance.add(text);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _error = 'Search failed. Check your connection.');
+      setState(() => _error = 'Pencarian gagal. Periksa koneksi internet kamu.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -126,9 +126,9 @@ class _SearchScreenState extends State<SearchScreen> {
         child: Column(
           children: [
             const ScreenHeader(
-              title: 'Search',
-              eyebrow: 'FIND YOUR NEXT WATCH',
-              subtitle: 'Movies, series, and everything in between.',
+              title: 'Cari',
+              eyebrow: 'TEMUKAN TONTONAN BARU',
+              subtitle: 'Film, serial, dan berbagai tontonan pilihan.',
               padding: EdgeInsets.fromLTRB(
                 AppSpacing.lg,
                 AppSpacing.md,
@@ -145,7 +145,7 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
               child: Semantics(
                 textField: true,
-                label: 'Search movies and series',
+                label: 'Cari film dan serial',
                 child: TextField(
                   controller: _controller,
                   focusNode: _focusNode,
@@ -158,7 +158,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   autocorrect: false,
                   style: AppType.body.copyWith(color: AppColors.text),
                   decoration: InputDecoration(
-                    hintText: 'Search movies or series...',
+                    hintText: 'Cari film atau serial...',
                     prefixIcon: const Icon(
                       Icons.search_rounded,
                       size: 20,
@@ -166,7 +166,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     ),
                     suffixIcon: _controller.text.isNotEmpty
                         ? IconButton(
-                            tooltip: 'Clear search',
+                            tooltip: 'Hapus pencarian',
                             onPressed: _clear,
                             icon: const Icon(
                               Icons.close_rounded,
@@ -214,8 +214,8 @@ class _SearchScreenState extends State<SearchScreen> {
     if (_results.isEmpty) {
       return const EmptyState(
         icon: Icons.search_off_rounded,
-        title: 'No matches found',
-        message: 'Try another title, or search with a shorter keyword.',
+        title: 'Hasil tidak ditemukan',
+        message: 'Coba judul lain, atau gunakan kata kunci yang lebih singkat.',
       );
     }
     return _buildResults();
@@ -246,7 +246,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                Text('Searching the catalog...', style: AppType.bodySmall),
+                Text('Mencari di katalog...', style: AppType.bodySmall),
               ],
             ),
           ),
@@ -256,7 +256,7 @@ class _SearchScreenState extends State<SearchScreen> {
             children: [
               Expanded(
                 child: Text(
-                  'RECENT SEARCHES',
+                  'PENCARIAN TERBARU',
                   style: AppType.caption.copyWith(color: AppColors.primarySoft),
                 ),
               ),
@@ -266,7 +266,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     SearchHistoryStore.instance.clear();
                   });
                 },
-                child: const Text('Clear all'),
+                child: const Text('Hapus semua'),
               ),
             ],
           ),
@@ -291,7 +291,7 @@ class _SearchScreenState extends State<SearchScreen> {
           const SizedBox(height: AppSpacing.xxxl),
         ],
         Text(
-          'POPULAR SEARCHES',
+          'PENCARIAN POPULER',
           style: AppType.caption.copyWith(color: AppColors.primarySoft),
         ),
         const SizedBox(height: AppSpacing.md),
@@ -336,7 +336,7 @@ class _SearchScreenState extends State<SearchScreen> {
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Text(
-                  'Tip: search a title in English for the best results.',
+                  'Tips: cari judul dalam bahasa Inggris untuk hasil terbaik.',
                   style: AppType.bodySmall.copyWith(height: 1.5),
                 ),
               ),
@@ -361,7 +361,7 @@ class _SearchScreenState extends State<SearchScreen> {
             AppSpacing.md,
           ),
           child: Text(
-            '${_results.length} RESULTS FOR “${_controller.text.toUpperCase()}”',
+            '${_results.length} HASIL UNTUK “${_controller.text.toUpperCase()}”',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: AppType.caption.copyWith(color: AppColors.primarySoft),
@@ -402,7 +402,7 @@ class _SearchResultTile extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Semantics(
         button: true,
-        label: '${item.title}, ${item.type}',
+        label: '${item.title}, ${item.type == 'series' ? 'serial' : 'film'}',
         child: Material(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -434,7 +434,7 @@ class _SearchResultTile extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           TypeBadge(
-                            label: item.type,
+                            label: item.type == 'series' ? 'Serial' : 'Film',
                             color: item.type == 'series'
                                 ? AppColors.secondarySoft
                                 : AppColors.primary,
@@ -522,7 +522,7 @@ class _HistoryChip extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: 'Remove $label',
+                tooltip: 'Hapus $label',
                 onPressed: onDelete,
                 icon: const Icon(
                   Icons.close_rounded,

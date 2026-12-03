@@ -64,7 +64,7 @@ class AuthPageShell extends StatelessWidget {
                                     alignment: Alignment.centerLeft,
                                     child: CinemaIconButton(
                                       icon: Icons.arrow_back_rounded,
-                                      tooltip: 'Back',
+                                      tooltip: 'Kembali',
                                       onPressed: () =>
                                           Navigator.of(context).pop(),
                                       size: 40,

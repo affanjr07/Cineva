@@ -7,7 +7,7 @@ class CinevaWordmark extends StatelessWidget {
   const CinevaWordmark({
     super.key,
     this.compact = false,
-    this.tagline = 'MOVIES & SERIES',
+    this.tagline = 'FILM & SERIAL',
     this.onTap,
   });
 
@@ -72,7 +72,7 @@ class CinevaWordmark extends StatelessWidget {
     if (onTap == null) return content;
     return Semantics(
       button: true,
-      label: 'Cineva home',
+      label: 'Beranda Cineva',
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadius.md),

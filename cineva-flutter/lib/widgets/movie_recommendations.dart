@@ -65,7 +65,7 @@ class _MovieRecommendationsState extends State<MovieRecommendations> {
     final listTitles = list.take(5).map((l) => l.title).join(', ');
     final context = [
       if (historyTitles.isNotEmpty) 'Pernah ditonton: $historyTitles',
-      if (listTitles.isNotEmpty) 'Di My List: $listTitles',
+      if (listTitles.isNotEmpty) 'Di Daftar Saya: $listTitles',
       'Rekomendasikan film yang sejenis dan sesuai selera.',
     ].join('. ');
 
@@ -191,7 +191,7 @@ class _RecHeader extends StatelessWidget {
       padding: EdgeInsets.only(top: topGap),
       child: CinematicSectionHeader(
         title: title,
-        eyebrow: 'AI PICKS',
+        eyebrow: 'PILIHAN AI',
         trailing: loading
             ? const SizedBox(
                 width: 16,
@@ -221,7 +221,7 @@ class _RecommendationCardState extends State<_RecommendationCard> {
     final movie = widget.movie;
     return Semantics(
       button: true,
-      label: 'Open ${movie.title}',
+      label: 'Buka ${movie.title}',
       child: GestureDetector(
         onTapDown: (_) => setState(() => _scale = 0.96),
         onTapUp: (_) => setState(() => _scale = 1),
@@ -290,7 +290,7 @@ class _RecommendationCardState extends State<_RecommendationCard> {
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  'FOR YOU',
+                                  'UNTUK KAMU',
                                   style: AppType.caption.copyWith(
                                     color: AppColors.text,
                                     fontSize: 7.5,

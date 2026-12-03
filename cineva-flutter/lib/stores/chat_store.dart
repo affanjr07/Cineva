@@ -32,7 +32,7 @@ class ChatConversation {
   factory ChatConversation.fromJson(Map<String, dynamic> json) =>
       ChatConversation(
         id: json['id'] as String? ?? '',
-        title: json['title'] as String? ?? 'New Chat',
+        title: json['title'] as String? ?? 'Obrolan Baru',
         messages: (json['messages'] as List? ?? [])
             .whereType<Map<String, dynamic>>()
             .map(ChatMessageData.fromJson)
@@ -44,7 +44,7 @@ class ChatConversation {
   factory ChatConversation.fromRow(Map<String, dynamic> row) =>
       ChatConversation(
         id: row['id'] as String? ?? '',
-        title: row['title'] as String? ?? 'New Chat',
+        title: row['title'] as String? ?? 'Obrolan Baru',
         messages: (row['messages'] as List? ?? [])
             .whereType<Map<String, dynamic>>()
             .map(ChatMessageData.fromJson)
@@ -170,7 +170,7 @@ class ChatStore extends ChangeNotifier {
     final now = DateTime.now().millisecondsSinceEpoch;
     final conv = ChatConversation(
       id: id,
-      title: 'New Chat',
+      title: 'Obrolan Baru',
       messages: [],
       createdAt: now,
       updatedAt: now,

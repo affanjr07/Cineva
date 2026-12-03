@@ -13,46 +13,48 @@ void main() {
   testWidgets('login form renders and validates empty fields', (tester) async {
     await tester.pumpWidget(_authApp(const LoginScreen()));
 
-    expect(find.text('Welcome back'), findsOneWidget);
-    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('Selamat datang kembali'), findsOneWidget);
+    final signInBtn = find.text('Masuk');
+    expect(signInBtn, findsOneWidget);
 
-    await tester.tap(find.text('Sign in'));
+    await tester.ensureVisible(signInBtn);
+    await tester.tap(signInBtn);
     await tester.pump();
 
-    expect(find.text('Email is required.'), findsOneWidget);
-    expect(find.text('Password is required.'), findsOneWidget);
+    expect(find.text('Email wajib diisi.'), findsOneWidget);
+    expect(find.text('Kata sandi wajib diisi.'), findsOneWidget);
   });
 
   testWidgets('login screen opens the register screen', (tester) async {
     await tester.pumpWidget(_authApp(const LoginScreen()));
 
-    final createAccount = find.text('Create account');
+    final createAccount = find.text('Buat akun');
     await tester.ensureVisible(createAccount);
     await tester.tap(createAccount);
     await tester.pumpAndSettle();
 
-    expect(find.text('Create your account'), findsOneWidget);
-    expect(find.text('Create account'), findsOneWidget);
+    expect(find.text('Buat akun kamu'), findsOneWidget);
+    expect(find.text('Buat akun'), findsOneWidget);
   });
 
   testWidgets('register form renders its fields', (tester) async {
     await tester.pumpWidget(_authApp(const RegisterScreen()));
 
-    expect(find.text('Create your account'), findsOneWidget);
-    expect(find.text('Full name'), findsOneWidget);
-    expect(find.text('Confirm password'), findsOneWidget);
+    expect(find.text('Buat akun kamu'), findsOneWidget);
+    expect(find.text('Nama lengkap'), findsOneWidget);
+    expect(find.text('Konfirmasi kata sandi'), findsOneWidget);
   });
 
   testWidgets('login screen exposes forgot password dialog', (tester) async {
     await tester.pumpWidget(_authApp(const LoginScreen()));
 
-    final forgotBtn = find.text('Forgot password?');
+    final forgotBtn = find.text('Lupa kata sandi?');
     expect(forgotBtn, findsOneWidget);
     await tester.tap(forgotBtn);
     await tester.pumpAndSettle();
 
-    expect(find.text('Reset password'), findsOneWidget);
-    expect(find.text('Send link'), findsOneWidget);
+    expect(find.text('Atur ulang kata sandi'), findsOneWidget);
+    expect(find.text('Kirim tautan'), findsOneWidget);
   });
 
   testWidgets('reset password screen validates matching passwords', (
@@ -60,11 +62,11 @@ void main() {
   ) async {
     await tester.pumpWidget(_authApp(const ResetPasswordScreen()));
 
-    expect(find.text('Set new password'), findsOneWidget);
-    await tester.tap(find.text('Update password'));
+    expect(find.text('Atur kata sandi baru'), findsOneWidget);
+    await tester.tap(find.text('Perbarui kata sandi'));
     await tester.pump();
 
-    expect(find.text('Password is required.'), findsOneWidget);
-    expect(find.text('Confirm your password.'), findsOneWidget);
+    expect(find.text('Kata sandi wajib diisi.'), findsOneWidget);
+    expect(find.text('Konfirmasi kata sandi kamu.'), findsOneWidget);
   });
 }

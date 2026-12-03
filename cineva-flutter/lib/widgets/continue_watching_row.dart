@@ -25,10 +25,10 @@ class ContinueWatchingRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               CinematicSectionHeader(
-                title: 'Continue watching',
-                eyebrow: 'PICK UP WHERE YOU LEFT OFF',
+                title: 'Lanjutkan menonton',
+                eyebrow: 'LANJUT DARI TERAKHIR',
                 trailing: Text(
-                  '${items.length} RECENT',
+                  '${items.length} TERBARU',
                   style: AppType.caption,
                 ),
               ),
@@ -83,7 +83,7 @@ class _ContinueWatchingCard extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: 'Continue ${item.title}',
+      label: 'Lanjutkan ${item.title}',
       child: Container(
         width: 210,
         margin: const EdgeInsets.only(right: AppSpacing.md),
@@ -135,7 +135,7 @@ class _ContinueWatchingCard extends StatelessWidget {
                   top: AppSpacing.sm,
                   left: AppSpacing.sm,
                   child: TypeBadge(
-                    label: isSeries ? 'Series' : 'Movie',
+                    label: isSeries ? 'Serial' : 'Film',
                     color: isSeries ? AppColors.secondary : AppColors.primary,
                   ),
                 ),
@@ -189,7 +189,7 @@ class _ContinueWatchingCard extends StatelessWidget {
                       Row(
                         children: [
                           Text(
-                            isSeries ? 'Series' : 'Movie',
+                            isSeries ? 'Serial' : 'Film',
                             style: AppType.caption.copyWith(
                               color: AppColors.textMuted,
                               fontSize: 9,
@@ -229,7 +229,7 @@ class _RemoveHistoryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: 'Remove from watch history',
+      message: 'Hapus dari riwayat tontonan',
       child: Material(
         color: const Color(0x99050B14),
         shape: const CircleBorder(),

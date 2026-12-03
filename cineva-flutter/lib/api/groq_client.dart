@@ -50,7 +50,9 @@ class GroqClient {
   static String _buildSystemPrompt({String? userName}) {
     final trimmedName = userName?.trim() ?? '';
     final userContext =
-        trimmedName.isNotEmpty && trimmedName != 'Cineva user'
+        trimmedName.isNotEmpty &&
+            trimmedName != 'Cineva user' &&
+            trimmedName != 'Pengguna Cineva'
         ? '\nPENGGUNA:\n- Nama pengguna saat ini adalah "$trimmedName". Sapa atau sebut namanya secara natural saat cocok (misalnya saat menyapa balik atau membuka rekomendasi, seperti "Halo $trimmedName!" atau "Buat kamu $trimmedName..."), jangan berlebihan di setiap kalimat.\n'
         : '';
     return '$_systemPrompt$userContext';

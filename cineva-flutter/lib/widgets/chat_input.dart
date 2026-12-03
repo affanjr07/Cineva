@@ -50,7 +50,7 @@ class _ChatInputState extends State<ChatInput> {
           Expanded(
             child: Semantics(
               textField: true,
-              label: 'Message Cineva AI',
+              label: 'Tulis pesan untuk Cineva AI',
               child: TextField(
                 controller: _controller,
                 style: AppType.body.copyWith(color: AppColors.text),
@@ -68,7 +68,7 @@ class _ChatInputState extends State<ChatInput> {
                 onSubmitted: (_) => _handleSend(),
                 textInputAction: TextInputAction.send,
                 decoration: InputDecoration(
-                  hintText: 'Ask about movies...',
+                  hintText: 'Tanya soal film atau serial...',
                   hintStyle: AppType.body.copyWith(color: AppColors.textMuted),
                   filled: true,
                   fillColor: AppColors.surfaceLight,
@@ -98,9 +98,9 @@ class _ChatInputState extends State<ChatInput> {
           const SizedBox(width: AppSpacing.sm),
           Semantics(
             button: true,
-            label: widget.loading ? 'Sending message' : 'Send message',
+            label: widget.loading ? 'Mengirim pesan' : 'Kirim pesan',
             child: Tooltip(
-              message: widget.loading ? 'Sending...' : 'Send',
+              message: widget.loading ? 'Mengirim...' : 'Kirim',
               child: Material(
                 color: hasText && !widget.loading
                     ? AppColors.primary

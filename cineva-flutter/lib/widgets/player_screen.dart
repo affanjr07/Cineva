@@ -271,7 +271,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           ),
                         ),
                         SizedBox(height: AppSpacing.md),
-                        Text('Preparing stream...', style: AppType.bodySmall),
+                        Text('Menyiapkan pemutaran...', style: AppType.bodySmall),
                       ],
                     ),
                   ),
@@ -282,7 +282,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               left: AppSpacing.sm,
               child: CinemaIconButton(
                 icon: Icons.close_rounded,
-                tooltip: 'Close player',
+                tooltip: 'Tutup pemutar',
                 onPressed: () => Navigator.of(context).pop(),
                 iconSize: 22,
               ),

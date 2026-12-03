@@ -32,15 +32,15 @@ class AuthUnavailableScreen extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.lg),
           const AuthHeader(
-            title: 'Connect Supabase',
+            title: 'Hubungkan Supabase',
             subtitle:
-                'Authentication is ready, but this build does not have the '
-                'Supabase project keys yet.',
+                'Autentikasi sudah siap, tetapi build ini belum '
+                'memiliki kunci proyek Supabase.',
           ),
           const SizedBox(height: AppSpacing.xl),
           Text(
             message ??
-                'Add the following values to .env, then restart the app with '
+                'Tambahkan nilai berikut ke .env, lalu jalankan ulang aplikasi dengan '
                     '--dart-define-from-file=.env.',
             style: AppType.bodySmall.copyWith(height: 1.5),
           ),
@@ -50,9 +50,9 @@ class AuthUnavailableScreen extends StatelessWidget {
           const _EnvRow(name: 'SUPABASE_PUBLISHABLE_KEY'),
           const SizedBox(height: AppSpacing.xl),
           Text(
-            'Then run the SQL file in supabase/migrations/ inside the '
-            'Supabase SQL Editor to create the profiles table and its RLS '
-            'policies.',
+            'Lalu jalankan file SQL di supabase/migrations/ pada '
+            'Supabase SQL Editor untuk membuat tabel profiles dan kebijakan '
+            'RLS-nya.',
             style: AppType.caption.copyWith(height: 1.5),
           ),
         ],

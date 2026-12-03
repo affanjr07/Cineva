@@ -65,10 +65,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
         loaded++;
       }
       if (loaded == 0) {
-        setState(() => _error = 'No explore data available.');
+        setState(() => _error = 'Data jelajah tidak tersedia.');
       }
     } catch (_) {
-      if (mounted) setState(() => _error = 'Failed to load explore data.');
+      if (mounted) setState(() => _error = 'Gagal memuat data jelajah.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -162,7 +162,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     if (_loading) {
       return const Scaffold(
         backgroundColor: AppColors.background,
-        body: LoadingState(label: 'Loading the catalog'),
+        body: LoadingState(label: 'Memuat katalog'),
       );
     }
     if (_error != null && _chips.isEmpty) {
@@ -189,9 +189,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const ScreenHeader(
-              title: 'Explore',
-              eyebrow: 'DISCOVER',
-              subtitle: 'Find something new by genre, country, or year.',
+              title: 'Jelajah',
+              eyebrow: 'TEMUKAN',
+              subtitle: 'Temukan tontonan baru berdasarkan genre, negara, atau tahun.',
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
@@ -213,7 +213,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             vertical: AppSpacing.sm,
                           ),
                           child: Text(
-                            'No filters available',
+                            'Belum ada filter tersedia',
                             style: AppType.bodySmall,
                           ),
                         ),
@@ -252,14 +252,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     child: Text(
                       _labelFor(_currentKey).isNotEmpty
                           ? _labelFor(_currentKey).toUpperCase()
-                          : 'BROWSE',
+                          : 'TELUSURI',
                       style: AppType.caption.copyWith(
                         color: AppColors.primarySoft,
                       ),
                     ),
                   ),
                   if (_movies.isNotEmpty)
-                    Text('${_movies.length} TITLES', style: AppType.caption),
+                    Text('${_movies.length} JUDUL', style: AppType.caption),
                 ],
               ),
             ),
@@ -291,7 +291,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             ? const LoadingState()
                             : Center(
                                 child: Text(
-                                  'No titles here yet.',
+                                  'Belum ada judul di sini.',
                                   style: AppType.body.copyWith(
                                     color: AppColors.textSecondary,
                                   ),
@@ -310,7 +310,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                   ),
                                 )
                               : const Icon(Icons.expand_more_rounded, size: 18),
-                          label: Text(_loadingMovies ? 'Loading' : 'Load more'),
+                          label: Text(_loadingMovies ? 'Memuat' : 'Muat lebih banyak'),
                         ),
                       );
                     }
@@ -351,9 +351,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
       ),
       child: Row(
         children: [
-          _tabPill(ExploreTab.genres, 'Genres'),
-          _tabPill(ExploreTab.countries, 'Countries'),
-          _tabPill(ExploreTab.years, 'Years'),
+          _tabPill(ExploreTab.genres, 'Genre'),
+          _tabPill(ExploreTab.countries, 'Negara'),
+          _tabPill(ExploreTab.years, 'Tahun'),
         ],
       ),
     );

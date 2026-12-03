@@ -48,10 +48,10 @@ class _MyListScreenState extends State<MyListScreen> {
     final diff = DateTime.now().difference(
       DateTime.fromMillisecondsSinceEpoch(timestamp),
     );
-    if (diff.inMinutes < 1) return 'Just now';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
-    if (diff.inHours < 24) return '${diff.inHours}h ago';
-    if (diff.inDays < 7) return '${diff.inDays}d ago';
+    if (diff.inMinutes < 1) return 'Baru saja';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} menit lalu';
+    if (diff.inHours < 24) return '${diff.inHours} jam lalu';
+    if (diff.inDays < 7) return '${diff.inDays} hari lalu';
     final date = DateTime.fromMillisecondsSinceEpoch(timestamp);
     return '${date.day}/${date.month}/${date.year}';
   }
@@ -61,24 +61,24 @@ class _MyListScreenState extends State<MyListScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AppColors.surface,
-        title: const Text('Clear watch history?', style: AppType.h3),
+        title: const Text('Hapus riwayat tontonan?', style: AppType.h3),
         content: Text(
-          'This removes all movies and series from your watch history. '
-          'This cannot be undone.',
+          'Semua film dan serial di riwayat tontonanmu akan dihapus. '
+          'Tindakan ini tidak dapat dibatalkan.',
           style: AppType.body.copyWith(color: AppColors.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text(
-              'Cancel',
+              'Batal',
               style: TextStyle(color: AppColors.textMuted),
             ),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text(
-              'Clear',
+              'Hapus',
               style: TextStyle(color: AppColors.error),
             ),
           ),
@@ -111,11 +111,11 @@ class _MyListScreenState extends State<MyListScreen> {
 
         final subtitle = showingSaved
             ? (saved.isEmpty
-                  ? 'Save films and series to watch them later.'
-                  : '${saved.length} saved ${saved.length == 1 ? 'title' : 'titles'} ready when you are.')
+                  ? 'Simpan film dan serial untuk ditonton nanti.'
+                  : '${saved.length} judul tersimpan siap ditonton.')
             : (history.isEmpty
-                  ? 'Movies and series you play will show up here.'
-                  : '${history.length} recently watched ${history.length == 1 ? 'title' : 'titles'}.');
+                  ? 'Film dan serial yang kamu putar akan muncul di sini.'
+                  : '${history.length} judul baru-baru ini ditonton.');
 
         return Scaffold(
           backgroundColor: AppColors.background,
@@ -125,8 +125,8 @@ class _MyListScreenState extends State<MyListScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 ScreenHeader(
-                  title: 'My List',
-                  eyebrow: 'YOUR LIBRARY',
+                  title: 'Daftar Saya',
+                  eyebrow: 'KOLEKSI KAMU',
                   subtitle: subtitle,
                   trailing: _AccountButton(
                     initial: _accountInitial,
@@ -168,10 +168,10 @@ class _MyListScreenState extends State<MyListScreen> {
     if (items.isEmpty) {
       return EmptyState(
         icon: Icons.bookmark_border_rounded,
-        title: 'Your list is empty',
+        title: 'Daftar tontonan kosong',
         message:
-            'Tap the bookmark on any movie or series and it will appear here.',
-        actionLabel: 'Explore movies',
+            'Ketuk ikon simpan pada film atau serial mana saja untuk menambahkannya ke sini.',
+        actionLabel: 'Jelajahi film',
         onAction: widget.onExplore,
       );
     }
@@ -203,8 +203,8 @@ class _MyListScreenState extends State<MyListScreen> {
     if (items.isEmpty) {
       return const EmptyState(
         icon: Icons.history_rounded,
-        title: 'No watch history yet',
-        message: 'Movies and series you play will show up here.',
+        title: 'Belum ada riwayat tontonan',
+        message: 'Film dan serial yang kamu putar akan muncul di sini.',
       );
     }
 
@@ -222,14 +222,14 @@ class _MyListScreenState extends State<MyListScreen> {
             children: [
               Expanded(
                 child: Text(
-                  '${items.length} ${items.length == 1 ? 'recent title' : 'recent titles'}',
+                  '${items.length} judul terakhir ditonton',
                   style: AppType.bodySmall.copyWith(color: AppColors.textMuted),
                 ),
               ),
               TextButton.icon(
                 onPressed: _confirmClearHistory,
                 icon: const Icon(Icons.delete_sweep_outlined, size: 17),
-                label: const Text('Clear all'),
+                label: const Text('Hapus semua'),
                 style: TextButton.styleFrom(
                   foregroundColor: AppColors.error,
                   visualDensity: VisualDensity.compact,
@@ -288,7 +288,7 @@ class _MyListScreenState extends State<MyListScreen> {
           builder: (context, setDialogState) {
             return AlertDialog(
               backgroundColor: AppColors.surface,
-              title: const Text('Edit display name', style: AppType.h3),
+              title: const Text('Ubah nama tampilan', style: AppType.h3),
               content: Form(
                 key: dialogKey,
                 child: Column(
@@ -309,7 +309,7 @@ class _MyListScreenState extends State<MyListScreen> {
                       validator: AuthValidators.fullName,
                       textCapitalization: TextCapitalization.words,
                       style: AppType.body.copyWith(color: AppColors.text),
-                      decoration: const InputDecoration(hintText: 'Your name'),
+                      decoration: const InputDecoration(hintText: 'Nama kamu'),
                     ),
                   ],
                 ),
@@ -320,7 +320,7 @@ class _MyListScreenState extends State<MyListScreen> {
                       ? null
                       : () => Navigator.of(dialogContext).pop(),
                   child: const Text(
-                    'Cancel',
+                    'Batal',
                     style: TextStyle(color: AppColors.textMuted),
                   ),
                 ),
@@ -346,7 +346,7 @@ class _MyListScreenState extends State<MyListScreen> {
                               setState(() {});
                               ScaffoldMessenger.of(this.context).showSnackBar(
                                 const SnackBar(
-                                  content: Text('Profile name updated.'),
+                                  content: Text('Nama profil diperbarui.'),
                                 ),
                               );
                             }
@@ -359,7 +359,7 @@ class _MyListScreenState extends State<MyListScreen> {
                             });
                           }
                         },
-                  child: Text(saving ? 'Saving...' : 'Save'),
+                  child: Text(saving ? 'Menyimpan...' : 'Simpan'),
                 ),
               ],
             );
@@ -453,7 +453,7 @@ class _MyListScreenState extends State<MyListScreen> {
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
-                        'Signed in securely with Supabase',
+                        'Masuk dengan aman melalui Supabase',
                         style: AppType.bodySmall.copyWith(
                           color: AppColors.textSecondary,
                         ),
@@ -472,7 +472,7 @@ class _MyListScreenState extends State<MyListScreen> {
                         _editProfileName();
                       },
                       icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: const Text('Edit name'),
+                      label: const Text('Ubah nama'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.text,
                         side: const BorderSide(color: AppColors.border),
@@ -490,7 +490,7 @@ class _MyListScreenState extends State<MyListScreen> {
                         );
                       },
                       icon: const Icon(Icons.lock_reset_rounded, size: 18),
-                      label: const Text('Password'),
+                      label: const Text('Kata sandi'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.text,
                         side: const BorderSide(color: AppColors.border),
@@ -514,7 +514,7 @@ class _MyListScreenState extends State<MyListScreen> {
                   }
                 },
                 icon: const Icon(Icons.logout_rounded, size: 19),
-                label: const Text('Sign out'),
+                label: const Text('Keluar'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.error,
                   side: BorderSide(
@@ -557,7 +557,7 @@ class _LibraryTabs extends StatelessWidget {
         children: [
           Expanded(
             child: _LibraryTabButton(
-              label: 'Saved',
+              label: 'Tersimpan',
               icon: Icons.bookmark_rounded,
               count: savedCount,
               active: selectedIndex == 0,
@@ -566,7 +566,7 @@ class _LibraryTabs extends StatelessWidget {
           ),
           Expanded(
             child: _LibraryTabButton(
-              label: 'History',
+              label: 'Riwayat',
               icon: Icons.history_rounded,
               count: historyCount,
               active: selectedIndex == 1,
@@ -678,7 +678,7 @@ class _AccountButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Open account menu',
+      label: 'Buka menu akun',
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -753,7 +753,7 @@ class _HistoryTile extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: AppSpacing.md),
         child: Semantics(
           button: true,
-          label: '${item.title}, ${isSeries ? 'series' : 'movie'}',
+          label: '${item.title}, ${isSeries ? 'serial' : 'film'}',
           child: Material(
             color: AppColors.surface,
             borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -811,7 +811,7 @@ class _HistoryTile extends StatelessWidget {
                             Row(
                               children: [
                                 TypeBadge(
-                                  label: isSeries ? 'Series' : 'Movie',
+                                  label: isSeries ? 'Serial' : 'Film',
                                   color: isSeries
                                       ? AppColors.secondary
                                       : AppColors.primary,
@@ -860,7 +860,7 @@ class _HistoryTile extends StatelessWidget {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Remove from watch history',
+                      tooltip: 'Hapus dari riwayat tontonan',
                       onPressed: onRemove,
                       icon: const Icon(
                         Icons.close_rounded,
@@ -912,7 +912,7 @@ class _SavedTile extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: AppSpacing.md),
         child: Semantics(
           button: true,
-          label: '${item.title}, ${item.type}',
+          label: '${item.title}, ${item.type == 'series' ? 'serial' : 'film'}',
           child: Material(
             color: AppColors.surface,
             borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -945,7 +945,7 @@ class _SavedTile extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             TypeBadge(
-                              label: item.type,
+                              label: item.type == 'series' ? 'Serial' : 'Film',
                               color: item.type == 'series'
                                   ? AppColors.secondarySoft
                                   : AppColors.primary,
@@ -962,7 +962,7 @@ class _SavedTile extends StatelessWidget {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Remove ${item.title} from My List',
+                      tooltip: 'Hapus ${item.title} dari Daftar Saya',
                       onPressed: onRemove,
                       icon: const Icon(
                         Icons.delete_outline_rounded,

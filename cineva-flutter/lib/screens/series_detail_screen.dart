@@ -50,7 +50,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
       setState(() => _seriesData = data);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _error = 'Failed to load series details.');
+      setState(() => _error = 'Gagal memuat detail serial.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -141,7 +141,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
       return Scaffold(
         backgroundColor: AppColors.background,
         appBar: AppBar(),
-        body: const LoadingState(label: 'Loading series details'),
+        body: const LoadingState(label: 'Memuat detail serial'),
       );
     }
     if (_error != null || _seriesData == null) {
@@ -149,7 +149,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
         backgroundColor: AppColors.background,
         appBar: AppBar(),
         body: ErrorState(
-          message: _error ?? 'Series not found.',
+          message: _error ?? 'Serial tidak ditemukan.',
           onRetry: _fetch,
         ),
       );
@@ -206,7 +206,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                   left: AppSpacing.lg,
                   child: CinemaIconButton(
                     icon: Icons.arrow_back_rounded,
-                    tooltip: 'Back',
+                    tooltip: 'Kembali',
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ),
@@ -286,7 +286,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                           onPressed: _watch,
                           icon: const Icon(Icons.play_arrow_rounded, size: 23),
                           label: Text(
-                            'Watch S$_selectedSeason E$_selectedEpisode',
+                            'Tonton S$_selectedSeason E$_selectedEpisode',
                           ),
                           style: FilledButton.styleFrom(
                             minimumSize: const Size(48, 56),
@@ -317,7 +317,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                   ),
                   if (series.trailerUrl.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xxxl),
-                    _section('Official trailer', eyebrow: 'WATCH'),
+                    _section('Trailer resmi', eyebrow: 'TONTON'),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(AppRadius.lg),
                       child: TrailerPlayer(url: series.trailerUrl),
@@ -325,7 +325,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                   ],
                   if (series.seasons.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xxxl),
-                    _section('Seasons'),
+                    _section('Musim'),
                     SizedBox(
                       height: 48,
                       child: ListView.separated(
@@ -337,7 +337,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                           final s = series.seasons[index];
                           final active = s.season == _selectedSeason;
                           return FilterPill(
-                            label: 'Season ${s.season}',
+                            label: 'Musim ${s.season}',
                             selected: active,
                             onTap: () {
                               setState(() {
@@ -353,7 +353,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                   ],
                   if (currentSeason.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xxl),
-                    _section('Episodes', eyebrow: 'SEASON $_selectedSeason'),
+                    _section('Episode', eyebrow: 'MUSIM $_selectedSeason'),
                     Wrap(
                       spacing: AppSpacing.sm,
                       runSpacing: AppSpacing.sm,
@@ -414,7 +414,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                   ],
                   if (_showStreams && _streams.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xxxl),
-                    _section('Choose a source', eyebrow: 'STREAM'),
+                    _section('Pilih server', eyebrow: 'STREAMING'),
                     ..._streams.map(
                       (stream) => StreamSourceTile(
                         stream: stream,
@@ -424,7 +424,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                   ],
                   if (series.genres.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xxxl),
-                    _section('Genres'),
+                    _section('Genre'),
                     Wrap(
                       spacing: AppSpacing.sm,
                       runSpacing: AppSpacing.sm,
@@ -435,22 +435,22 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                   ],
                   if (series.synopsis.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xxxl),
-                    _section('Storyline'),
+                    _section('Sinopsis'),
                     Text(series.synopsis, style: _detailStyle()),
                   ],
                   if (series.directors.isNotEmpty ||
                       series.casts.isNotEmpty ||
                       series.countries.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xxxl),
-                    _section('Details'),
+                    _section('Detail'),
                     _InfoPanel(
                       rows: [
                         if (series.directors.isNotEmpty)
-                          ('Director', series.directors.join(', ')),
+                          ('Sutradara', series.directors.join(', ')),
                         if (series.casts.isNotEmpty)
-                          ('Cast', series.casts.join(', ')),
+                          ('Pemeran', series.casts.join(', ')),
                         if (series.countries.isNotEmpty)
-                          ('Country', series.countries.join(', ')),
+                          ('Negara', series.countries.join(', ')),
                       ],
                     ),
                   ],
@@ -576,9 +576,9 @@ class _SaveButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: active ? 'Remove from My List' : 'Add to My List',
+      label: active ? 'Hapus dari Daftar Saya' : 'Tambah ke Daftar Saya',
       child: Tooltip(
-        message: active ? 'Remove from My List' : 'Add to My List',
+        message: active ? 'Hapus dari Daftar Saya' : 'Tambah ke Daftar Saya',
         child: Material(
           color: active ? AppColors.primary : const Color(0x66050B14),
           shape: const CircleBorder(),
@@ -619,7 +619,7 @@ class _SaveAction extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: active ? 'Remove from My List' : 'Add to My List',
+      label: active ? 'Hapus dari Daftar Saya' : 'Tambah ke Daftar Saya',
       child: Material(
         color: active
             ? AppColors.primary.withValues(alpha: 0.14)

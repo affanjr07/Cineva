@@ -109,7 +109,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           .toList();
       _topRated = topRated.take(24).toList();
       _error = failed
-          ? 'Failed to load movies. Please check your connection.'
+          ? 'Gagal memuat film. Periksa koneksi internet kamu.'
           : null;
       _loading = false;
     });
@@ -187,25 +187,25 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                   ),
                   const ContinueWatchingRow(),
                   MovieRow(
-                    title: 'Trending now',
-                    eyebrow: 'HOT THIS WEEK',
+                    title: 'Sedang tren',
+                    eyebrow: 'HITS MINGGU INI',
                     data: _trending,
                     topGap: AppSpacing.xxl,
                   ),
                   MovieRow(
-                    title: 'Popular movies',
-                    eyebrow: 'MOST WATCHED',
+                    title: 'Film populer',
+                    eyebrow: 'PALING BANYAK DITONTON',
                     data: _popular,
                   ),
                   MovieRow(
-                    title: 'Top rated',
-                    eyebrow: 'CRITICS’ CHOICE',
+                    title: 'Rating tertinggi',
+                    eyebrow: 'PILIHAN KRITIKUS',
                     data: _topRated,
                   ),
                   const MovieRecommendations(),
                   MovieRow(
-                    title: 'Popular series',
-                    eyebrow: 'BINGE-WORTHY',
+                    title: 'Serial populer',
+                    eyebrow: 'WAJIB MARATON',
                     data: _series,
                   ),
                 ],
@@ -236,11 +236,11 @@ class _HomeHeader extends StatelessWidget {
       child: Row(
         children: [
           const Expanded(
-            child: CinevaWordmark(compact: true, tagline: 'STREAM DIFFERENT'),
+            child: CinevaWordmark(compact: true, tagline: 'NONTON TANPA BATAS'),
           ),
           CinemaIconButton(
             icon: Icons.search_rounded,
-            tooltip: 'Search movies and series',
+            tooltip: 'Cari film dan serial',
             onPressed: onOpenSearch,
             size: 42,
             iconSize: 19,
@@ -248,7 +248,7 @@ class _HomeHeader extends StatelessWidget {
           const SizedBox(width: AppSpacing.sm),
           CinemaIconButton(
             icon: Icons.person_outline_rounded,
-            tooltip: 'Open my account and list',
+            tooltip: 'Buka akun dan daftar saya',
             onPressed: onOpenMyList,
             size: 42,
             iconSize: 19,

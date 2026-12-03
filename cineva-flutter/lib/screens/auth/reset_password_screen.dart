@@ -51,7 +51,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password updated successfully.')),
+        const SnackBar(content: Text('Kata sandi berhasil diperbarui.')),
       );
       if (widget.onCompleted != null) {
         widget.onCompleted!();
@@ -75,11 +75,11 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AuthHeader(
-              eyebrow: widget.isRecovery ? 'Password recovery' : 'Security',
-              title: 'Set new password',
+              eyebrow: widget.isRecovery ? 'Pemulihan kata sandi' : 'Keamanan',
+              title: 'Atur kata sandi baru',
               subtitle:
-                  'Choose a strong password with at least 8 characters for '
-                  'your Cineva account.',
+                  'Pilih kata sandi yang kuat dengan minimal 8 karakter untuk '
+                  'akun Cineva kamu.',
             ),
             const SizedBox(height: AppSpacing.xxxl),
             if (_error != null) ...[
@@ -88,14 +88,14 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             ],
             AuthTextField(
               controller: _passwordController,
-              label: 'New password',
-              hint: 'At least 8 characters',
+              label: 'Kata sandi baru',
+              hint: 'Minimal 8 karakter',
               obscureText: _obscurePassword,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.newPassword],
               validator: AuthValidators.newPassword,
               suffixIcon: IconButton(
-                tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                tooltip: _obscurePassword ? 'Tampilkan kata sandi' : 'Sembunyikan kata sandi',
                 onPressed: () {
                   setState(() => _obscurePassword = !_obscurePassword);
                 },
@@ -111,8 +111,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             const SizedBox(height: AppSpacing.lg),
             AuthTextField(
               controller: _confirmController,
-              label: 'Confirm new password',
-              hint: 'Repeat your new password',
+              label: 'Konfirmasi kata sandi baru',
+              hint: 'Ulangi kata sandi baru kamu',
               obscureText: _obscurePassword,
               textInputAction: TextInputAction.done,
               autofillHints: const [AutofillHints.newPassword],
@@ -124,7 +124,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             ),
             const SizedBox(height: AppSpacing.xxl + 4),
             AuthPrimaryButton(
-              label: 'Update password',
+              label: 'Perbarui kata sandi',
               loading: _loading,
               onPressed: _submit,
             ),

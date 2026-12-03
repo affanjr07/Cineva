@@ -42,7 +42,7 @@ class AuthService extends ChangeNotifier {
 
     final email = currentUser?.email ?? '';
     if (email.contains('@')) return email.split('@').first;
-    return 'Cineva user';
+    return 'Pengguna Cineva';
   }
 
   void clearCachedProfile() {
@@ -57,8 +57,8 @@ class AuthService extends ChangeNotifier {
     if (!SupabaseConfig.isConfigured) {
       _status = AuthStatus.unconfigured;
       _configurationIssue =
-          'Supabase is not configured yet. Add SUPABASE_URL and '
-          'SUPABASE_PUBLISHABLE_KEY to .env, then restart the app.';
+          'Supabase belum dikonfigurasi. Tambahkan SUPABASE_URL dan '
+          'SUPABASE_PUBLISHABLE_KEY ke .env, lalu jalankan ulang aplikasi.';
       return;
     }
 
@@ -67,7 +67,7 @@ class AuthService extends ChangeNotifier {
     if (uri == null || !uri.hasScheme || !uri.hasAuthority) {
       _status = AuthStatus.failed;
       _configurationIssue =
-          'SUPABASE_URL is invalid. Use the Project URL from Supabase.';
+          'SUPABASE_URL tidak valid. Gunakan Project URL dari Supabase.';
       return;
     }
 
@@ -81,7 +81,7 @@ class AuthService extends ChangeNotifier {
       _configurationIssue = null;
     } catch (error) {
       _status = AuthStatus.failed;
-      _configurationIssue = 'Supabase could not be initialized: $error';
+      _configurationIssue = 'Gagal menginisialisasi Supabase: $error';
     }
   }
 
@@ -140,7 +140,7 @@ class AuthService extends ChangeNotifier {
     final client = _requireClient();
     final user = currentUser;
     if (user == null) {
-      throw StateError('No signed-in user.');
+      throw StateError('Tidak ada pengguna yang sedang masuk.');
     }
     final trimmed = fullName.trim();
     await client.auth.updateUser(
@@ -169,7 +169,7 @@ class AuthService extends ChangeNotifier {
   SupabaseClient _requireClient() {
     final client = _client;
     if (client == null) {
-      throw StateError('Supabase Auth is not initialized.');
+      throw StateError('Supabase Auth belum diinisialisasi.');
     }
     return client;
   }
@@ -178,31 +178,31 @@ class AuthService extends ChangeNotifier {
     if (error is AuthException) {
       switch (error.code) {
         case 'invalid_credentials':
-          return 'Email or password is incorrect.';
+          return 'Email atau kata sandi salah.';
         case 'email_not_confirmed':
-          return 'Please confirm your email before signing in.';
+          return 'Silakan konfirmasi email kamu sebelum masuk.';
         case 'user_already_exists':
         case 'email_exists':
-          return 'An account with this email already exists.';
+          return 'Akun dengan email ini sudah terdaftar.';
         case 'weak_password':
-          return 'That password is too weak. Use at least 8 characters.';
+          return 'Kata sandi terlalu lemah. Gunakan minimal 8 karakter.';
         case 'email_address_invalid':
-          return 'Enter a valid email address.';
+          return 'Masukkan alamat email yang valid.';
         case 'over_email_send_rate_limit':
-          return 'Too many emails were sent. Please try again later.';
+          return 'Terlalu banyak email dikirim. Coba lagi nanti.';
         case 'same_password':
-          return 'New password must be different from your current password.';
+          return 'Kata sandi baru harus berbeda dari kata sandi saat ini.';
       }
 
       if (error.message.toLowerCase().contains('invalid login credentials')) {
-        return 'Email or password is incorrect.';
+        return 'Email atau kata sandi salah.';
       }
       if (error is AuthRetryableFetchException) {
-        return 'Cannot reach Supabase. Check your internet connection.';
+        return 'Tidak dapat terhubung ke Supabase. Periksa koneksi internet kamu.';
       }
       if (error.message.trim().isNotEmpty) return error.message;
     }
 
-    return 'Something went wrong. Please try again.';
+    return 'Terjadi kesalahan. Silakan coba lagi.';
   }
 }

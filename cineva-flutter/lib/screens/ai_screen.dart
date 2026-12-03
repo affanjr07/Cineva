@@ -88,7 +88,7 @@ class _AiScreenState extends State<AiScreen> {
     } catch (e) {
       debugPrint('Groq AI error: $e');
       final errorText = GroqClient.isConfigured
-          ? 'Sorry, something went wrong. Please try again.'
+          ? 'Maaf, terjadi kesalahan. Silakan coba lagi.'
           : 'GROQ_API_KEY belum terbaca. Jalankan ulang aplikasi dengan --dart-define-from-file=.env.';
       await ChatStore.instance.addMessage(
         convId,
@@ -192,14 +192,14 @@ class _AiScreenState extends State<AiScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'HISTORY',
+                                    'RIWAYAT',
                                     style: AppType.caption.copyWith(
                                       color: AppColors.primarySoft,
                                     ),
                                   ),
                                   const SizedBox(height: 2),
                                   const Text(
-                                    'Conversations',
+                                    'Percakapan',
                                     style: AppType.h3,
                                   ),
                                 ],
@@ -207,7 +207,7 @@ class _AiScreenState extends State<AiScreen> {
                             ),
                             _iconButton(
                               Icons.close_rounded,
-                              'Close history',
+                              'Tutup riwayat',
                               () => setState(() => _showHistory = false),
                             ),
                           ],
@@ -222,7 +222,7 @@ class _AiScreenState extends State<AiScreen> {
                           child: FilledButton.icon(
                             onPressed: _handleNewChat,
                             icon: const Icon(Icons.add_rounded, size: 19),
-                            label: const Text('New chat'),
+                            label: const Text('Obrolan baru'),
                           ),
                         ),
                       ),
@@ -233,7 +233,7 @@ class _AiScreenState extends State<AiScreen> {
                             child: Padding(
                               padding: const EdgeInsets.all(AppSpacing.xxxl),
                               child: Text(
-                                'No conversations yet.\nAsk Cineva AI something.',
+                                'Belum ada percakapan.\nTanya apa saja ke Cineva AI.',
                                 textAlign: TextAlign.center,
                                 style: AppType.bodySmall.copyWith(height: 1.6),
                               ),
@@ -302,7 +302,7 @@ class _AiScreenState extends State<AiScreen> {
                                           ),
                                           IconButton(
                                             tooltip:
-                                                'Delete conversation ${c.title}',
+                                                'Hapus percakapan ${c.title}',
                                             onPressed: () =>
                                                 _handleDeleteHistory(c.id),
                                             icon: const Icon(
@@ -346,7 +346,7 @@ class _AiScreenState extends State<AiScreen> {
         children: [
           _iconButton(
             Icons.notes_rounded,
-            'Open chat history',
+            'Buka riwayat obrolan',
             () => setState(() => _showHistory = true),
           ),
           const SizedBox(width: AppSpacing.md),
@@ -355,7 +355,7 @@ class _AiScreenState extends State<AiScreen> {
           const Expanded(
             child: Text('Cineva AI', style: AppType.h3),
           ),
-          _iconButton(Icons.add_rounded, 'Start a new chat', _handleNewChat),
+          _iconButton(Icons.add_rounded, 'Mulai obrolan baru', _handleNewChat),
         ],
       ),
     );
@@ -386,10 +386,13 @@ class _AiScreenState extends State<AiScreen> {
 
   Widget _welcome() {
     final rawName = AuthService.instance.displayName.trim();
-    final hasName = rawName.isNotEmpty && rawName != 'Cineva user';
+    final hasName =
+        rawName.isNotEmpty &&
+        rawName != 'Cineva user' &&
+        rawName != 'Pengguna Cineva';
     final greeting = hasName
-        ? 'What should we\nwatch tonight, $rawName?'
-        : 'What should we\nwatch tonight?';
+        ? 'Apa yang akan kita\ntonton malam ini, $rawName?'
+        : 'Apa yang akan kita\ntonton malam ini?';
 
     return Center(
       child: SingleChildScrollView(

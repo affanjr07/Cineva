@@ -59,7 +59,7 @@ class _MovieCardState extends State<MovieCard> {
     return Semantics(
       button: true,
       label:
-          '${movie.title}. ${movie.type}.${movie.rating.isNotEmpty ? ' Rating ${movie.rating}.' : ''}',
+          '${movie.title}. ${movie.type == 'series' ? 'Serial' : 'Film'}.${movie.rating.isNotEmpty ? ' Rating ${movie.rating}.' : ''}',
       child: GestureDetector(
         onTapDown: (_) => setState(() => _scale = 0.96),
         onTapUp: (_) => setState(() => _scale = 1),
@@ -109,7 +109,7 @@ class _MovieCardState extends State<MovieCard> {
                               const Spacer(),
                               if (movie.type == 'series')
                                 const _PosterTag(
-                                  label: 'SERIES',
+                                  label: 'SERIAL',
                                   color: AppColors.secondary,
                                 ),
                             ],

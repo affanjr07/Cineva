@@ -6,8 +6,8 @@ class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
     this.icon = Icons.movie_filter_rounded,
-    this.title = 'Nothing here',
-    this.message = 'No content available.',
+    this.title = 'Belum ada apa-apa',
+    this.message = 'Belum ada konten tersedia.',
     this.actionLabel,
     this.onAction,
     this.expanded = true,
@@ -90,7 +90,7 @@ class EmptyState extends StatelessWidget {
 class ErrorState extends StatelessWidget {
   const ErrorState({
     super.key,
-    this.message = 'Failed to load content.',
+    this.message = 'Gagal memuat konten.',
     this.onRetry,
   });
 
@@ -126,12 +126,12 @@ class ErrorState extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
-            const Text('Something went wrong', style: AppType.h3),
+            const Text('Terjadi kesalahan', style: AppType.h3),
             const SizedBox(height: AppSpacing.sm),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 320),
               child: Text(
-                message ?? 'Failed to load content.',
+                message ?? 'Gagal memuat konten.',
                 style: AppType.body.copyWith(
                   color: AppColors.textSecondary,
                   height: 1.55,
@@ -144,7 +144,7 @@ class ErrorState extends StatelessWidget {
               FilledButton.icon(
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('Try again'),
+                label: const Text('Coba lagi'),
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.xxl,

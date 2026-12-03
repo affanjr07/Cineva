@@ -334,7 +334,7 @@ class _SlideItemState extends State<SlideItem> with WidgetsBindingObserver {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    'FEATURED ${slide.type.toUpperCase()}',
+                    slide.type == 'series' ? 'SERIAL PILIHAN' : 'FILM PILIHAN',
                     style: AppType.caption.copyWith(
                       color: AppColors.text,
                       fontSize: 9,
@@ -352,7 +352,7 @@ class _SlideItemState extends State<SlideItem> with WidgetsBindingObserver {
                 icon: _muted
                     ? Icons.volume_off_rounded
                     : Icons.volume_up_rounded,
-                tooltip: _muted ? 'Turn sound on' : 'Mute video',
+                tooltip: _muted ? 'Nyalakan suara' : 'Bisukan video',
                 onPressed: _toggleMute,
                 size: 42,
                 iconSize: 19,
@@ -407,7 +407,7 @@ class _SlideItemState extends State<SlideItem> with WidgetsBindingObserver {
                         FilledButton.icon(
                           onPressed: _openTitle,
                           icon: const Icon(Icons.play_arrow_rounded, size: 21),
-                          label: const Text('Watch now'),
+                          label: const Text('Tonton sekarang'),
                           style: FilledButton.styleFrom(
                             backgroundColor: AppColors.primary,
                             padding: const EdgeInsets.symmetric(

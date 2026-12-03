@@ -88,7 +88,7 @@ class _TrailerPlayerState extends State<TrailerPlayer> {
                     right: AppSpacing.xs,
                     child: CinemaIconButton(
                       icon: Icons.close_rounded,
-                      tooltip: 'Close trailer',
+                      tooltip: 'Tutup trailer',
                       onPressed: _stopPlay,
                       size: 42,
                       iconSize: 19,
@@ -148,7 +148,7 @@ class _TrailerPlayerState extends State<TrailerPlayer> {
                   Center(
                     child: Semantics(
                       button: true,
-                      label: 'Play trailer',
+                      label: 'Putar trailer',
                       child: GestureDetector(
                         onTap: _startPlay,
                         child: Container(

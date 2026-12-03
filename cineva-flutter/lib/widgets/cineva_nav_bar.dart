@@ -20,17 +20,17 @@ const cinevaTabs = <NavTab>[
   NavTab(
     icon: Icons.home_outlined,
     activeIcon: Icons.home_rounded,
-    label: 'Home',
+    label: 'Beranda',
   ),
   NavTab(
     icon: Icons.explore_outlined,
     activeIcon: Icons.explore_rounded,
-    label: 'Explore',
+    label: 'Jelajah',
   ),
   NavTab(
     icon: Icons.search_rounded,
     activeIcon: Icons.search_rounded,
-    label: 'Search',
+    label: 'Cari',
   ),
   NavTab(
     icon: Icons.auto_awesome_outlined,
@@ -41,7 +41,7 @@ const cinevaTabs = <NavTab>[
   NavTab(
     icon: Icons.bookmark_border_rounded,
     activeIcon: Icons.bookmark_rounded,
-    label: 'My List',
+    label: 'Daftar Saya',
   ),
 ];
 

@@ -77,7 +77,7 @@ class _GridScreenState extends State<GridScreen> {
     } catch (_) {
       if (!mounted) return;
       if (refresh) {
-        setState(() => _error = 'Failed to load movies.');
+        setState(() => _error = 'Gagal memuat film.');
       }
     } finally {
       if (mounted) {
@@ -102,7 +102,7 @@ class _GridScreenState extends State<GridScreen> {
       appBar: AppBar(
         title: Text(widget.label, style: AppType.h3),
         leading: IconButton(
-          tooltip: 'Back',
+          tooltip: 'Kembali',
           onPressed: () => Navigator.of(context).pop(),
           icon: const Icon(Icons.arrow_back_rounded),
         ),
@@ -113,7 +113,7 @@ class _GridScreenState extends State<GridScreen> {
 
   Widget _buildBody() {
     if (_loading) {
-      return const LoadingState(label: 'Loading titles');
+      return const LoadingState(label: 'Memuat daftar judul');
     }
     if (_error != null && _movies.isEmpty) {
       return ErrorState(message: _error, onRetry: () => _fetch(refresh: true));
@@ -156,7 +156,7 @@ class _GridScreenState extends State<GridScreen> {
               child: TextButton.icon(
                 onPressed: _loadMore,
                 icon: const Icon(Icons.expand_more_rounded, size: 18),
-                label: const Text('Load more'),
+                label: const Text('Muat lebih banyak'),
               ),
             );
           }
