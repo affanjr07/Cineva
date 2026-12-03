@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/groq_client.dart';
 import '../theme/app_theme.dart';
+import 'cinema_ui.dart';
 
 class ChatMessageBubble extends StatelessWidget {
   final ChatMessageData message;
@@ -24,27 +25,7 @@ class ChatMessageBubble extends StatelessWidget {
             : MainAxisAlignment.start,
         children: [
           if (!isUser) ...[
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                gradient: AppGradients.ai,
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.secondary.withValues(alpha: 0.2),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              alignment: Alignment.center,
-              child: const Icon(
-                Icons.auto_awesome_rounded,
-                size: 14,
-                color: AppColors.text,
-              ),
-            ),
+            const AiBadge(size: 30, iconSize: 18, radius: 10, glow: true),
             const SizedBox(width: AppSpacing.sm),
           ],
           Flexible(

@@ -198,20 +198,7 @@ class _RecHeader extends StatelessWidget {
                 height: 16,
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
-            : Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  gradient: AppGradients.ai,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                alignment: Alignment.center,
-                child: const Icon(
-                  Icons.auto_awesome_rounded,
-                  color: AppColors.text,
-                  size: 16,
-                ),
-              ),
+            : const AiBadge(size: 32, iconSize: 19, radius: 10),
       ),
     );
   }
@@ -297,9 +284,8 @@ class _RecommendationCardState extends State<_RecommendationCard> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(
-                                  Icons.auto_awesome_rounded,
-                                  size: 10,
+                                const AiLogo(
+                                  size: 11,
                                   color: AppColors.secondarySoft,
                                 ),
                                 const SizedBox(width: 4),

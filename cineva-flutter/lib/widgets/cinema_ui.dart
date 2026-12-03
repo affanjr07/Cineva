@@ -82,6 +82,69 @@ class CinevaWordmark extends StatelessWidget {
   }
 }
 
+/// Tinted Cineva AI emblem loaded from `assets/logo_ai.png`.
+class AiLogo extends StatelessWidget {
+  const AiLogo({super.key, this.size = 20, this.color = AppColors.text});
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Image.asset(
+      'assets/logo_ai.png',
+      width: size,
+      height: size,
+      color: color,
+      colorBlendMode: BlendMode.srcIn,
+      filterQuality: FilterQuality.high,
+      excludeFromSemantics: true,
+    );
+  }
+}
+
+/// Violet gradient badge housing the Cineva AI emblem.
+class AiBadge extends StatelessWidget {
+  const AiBadge({
+    super.key,
+    this.size = 36,
+    this.iconSize = 22,
+    this.radius = 12,
+    this.glow = false,
+  });
+
+  final double size;
+  final double iconSize;
+  final double radius;
+  final bool glow;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        gradient: AppGradients.ai,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: AppColors.secondarySoft.withValues(alpha: 0.22),
+        ),
+        boxShadow: glow
+            ? [
+                BoxShadow(
+                  color: AppColors.secondary.withValues(alpha: 0.28),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ]
+            : null,
+      ),
+      alignment: Alignment.center,
+      child: AiLogo(size: iconSize, color: AppColors.text),
+    );
+  }
+}
+
 /// Large page title with an optional eyebrow and supporting copy.
 class ScreenHeader extends StatelessWidget {
   const ScreenHeader({

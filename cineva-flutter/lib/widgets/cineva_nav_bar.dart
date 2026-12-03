@@ -7,11 +7,13 @@ class NavTab {
     required this.icon,
     required this.activeIcon,
     required this.label,
+    this.assetIcon,
   });
 
   final IconData icon;
   final IconData activeIcon;
   final String label;
+  final String? assetIcon;
 }
 
 const cinevaTabs = <NavTab>[
@@ -34,6 +36,7 @@ const cinevaTabs = <NavTab>[
     icon: Icons.auto_awesome_outlined,
     activeIcon: Icons.auto_awesome_rounded,
     label: 'AI',
+    assetIcon: 'assets/logo_ai.png',
   ),
   NavTab(
     icon: Icons.bookmark_border_rounded,
@@ -200,13 +203,24 @@ class _NavItem extends StatelessWidget {
                     scale: active ? 1 + 0.05 * (pop - 1) : 1,
                     duration: const Duration(milliseconds: 240),
                     curve: Curves.easeOut,
-                    child: Icon(
-                      active ? tab.activeIcon : tab.icon,
-                      size: 21,
-                      color: active
-                          ? AppColors.primarySoft
-                          : AppColors.textMuted,
-                    ),
+                    child: tab.assetIcon != null
+                        ? Image.asset(
+                            tab.assetIcon!,
+                            width: 21,
+                            height: 21,
+                            color: active
+                                ? AppColors.primarySoft
+                                : AppColors.textMuted,
+                            colorBlendMode: BlendMode.srcIn,
+                            filterQuality: FilterQuality.high,
+                          )
+                        : Icon(
+                            active ? tab.activeIcon : tab.icon,
+                            size: 21,
+                            color: active
+                                ? AppColors.primarySoft
+                                : AppColors.textMuted,
+                          ),
                   ),
                 ),
                 const SizedBox(height: 3),

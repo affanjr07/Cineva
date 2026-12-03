@@ -67,6 +67,7 @@ flutter:
   # App assets
   assets:
     - assets/logo_cineva.png
+    - assets/logo_ai.png
     - assets/videos/
     - assets/fonts/OFL.txt
 

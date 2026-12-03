@@ -7,6 +7,7 @@ import '../stores/chat_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/chat_input.dart';
 import '../widgets/chat_message_bubble.dart';
+import '../widgets/cinema_ui.dart';
 
 class AiScreen extends StatefulWidget {
   const AiScreen({super.key});
@@ -338,52 +339,10 @@ class _AiScreenState extends State<AiScreen> {
             () => setState(() => _showHistory = true),
           ),
           const SizedBox(width: AppSpacing.md),
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              gradient: AppGradients.ai,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.secondary.withValues(alpha: 0.28),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            alignment: Alignment.center,
-            child: const Icon(
-              Icons.auto_awesome_rounded,
-              size: 19,
-              color: AppColors.text,
-            ),
-          ),
+          const AiBadge(size: 36, iconSize: 22, radius: 12, glow: true),
           const SizedBox(width: AppSpacing.sm + 2),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Cineva AI', style: AppType.h3),
-                Row(
-                  children: [
-                    Container(
-                      width: 5,
-                      height: 5,
-                      decoration: const BoxDecoration(
-                        color: AppColors.success,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      'YOUR FILM CONCIERGE',
-                      style: AppType.caption.copyWith(fontSize: 8.5),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+          const Expanded(
+            child: Text('Cineva AI', style: AppType.h3),
           ),
           _iconButton(Icons.add_rounded, 'Start a new chat', _handleNewChat),
         ],
@@ -423,58 +382,14 @@ class _AiScreenState extends State<AiScreen> {
           AppSpacing.xxl,
           AppSpacing.xxl,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Container(
-              width: 88,
-              height: 88,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [AppColors.secondaryDeep, Color(0xFF172554)],
-                ),
-                borderRadius: BorderRadius.circular(28),
-                border: Border.all(
-                  color: AppColors.secondarySoft.withValues(alpha: 0.24),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.secondary.withValues(alpha: 0.28),
-                    blurRadius: 42,
-                    offset: const Offset(0, 16),
-                  ),
-                ],
-              ),
-              alignment: Alignment.center,
-              child: const Icon(
-                Icons.auto_awesome_rounded,
-                size: 38,
-                color: AppColors.secondarySoft,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xxl),
-            Text(
-              'What should we\nwatch tonight?',
-              style: AppType.h1.copyWith(
-                fontSize: 30,
-                height: 1.08,
-                letterSpacing: -0.8,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Describe a mood, a scene, or a half-remembered title. '
-              'Cineva AI will find the match.',
-              style: AppType.body.copyWith(
-                color: AppColors.textSecondary,
-                height: 1.55,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
+        child: Text(
+          'What should we\nwatch tonight?',
+          style: AppType.h1.copyWith(
+            fontSize: 30,
+            height: 1.08,
+            letterSpacing: -0.8,
+          ),
+          textAlign: TextAlign.center,
         ),
       ),
     );
@@ -518,20 +433,7 @@ class _TypingIndicator extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              gradient: AppGradients.ai,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            alignment: Alignment.center,
-            child: const Icon(
-              Icons.auto_awesome_rounded,
-              size: 14,
-              color: AppColors.text,
-            ),
-          ),
+          const AiBadge(size: 30, iconSize: 18, radius: 10),
           const SizedBox(width: AppSpacing.sm),
           Container(
             padding: const EdgeInsets.symmetric(
