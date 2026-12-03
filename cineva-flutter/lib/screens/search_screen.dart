@@ -309,40 +309,6 @@ class _SearchScreenState extends State<SearchScreen> {
               )
               .toList(),
         ),
-        const SizedBox(height: AppSpacing.xxxl),
-        Container(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(AppRadius.xl),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.13),
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-                alignment: Alignment.center,
-                child: const Icon(
-                  Icons.lightbulb_outline_rounded,
-                  color: AppColors.primarySoft,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Text(
-                  'Tips: cari judul dalam bahasa Inggris untuk hasil terbaik.',
-                  style: AppType.bodySmall.copyWith(height: 1.5),
-                ),
-              ),
-            ],
-          ),
-        ),
       ],
     );
       },
