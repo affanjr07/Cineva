@@ -378,6 +378,17 @@ void main() {
     expect(find.text('Keluar'), findsOneWidget);
     expect(find.text('Masuk dengan aman melalui Supabase'), findsNothing);
     expect(find.text('Server API'), findsNothing);
+
+    await tester.tap(find.text('Ubah nama'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ubah nama tampilan'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), 'Rendy Baru');
+    await tester.pump();
+    await tester.tap(find.text('Batal'));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpAndSettle();
+    expect(find.text('Ubah nama tampilan'), findsNothing);
     semantics.dispose();
   });
 }

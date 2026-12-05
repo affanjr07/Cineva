@@ -60,110 +60,20 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _openForgotPassword() async {
     FocusScope.of(context).unfocus();
-    final emailCtrl = TextEditingController(text: _emailController.text.trim());
-    final dialogFormKey = GlobalKey<FormState>();
-    var sending = false;
-    String? dialogError;
-
-    await showDialog<void>(
+    final sent = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              backgroundColor: AppColors.surface,
-              title: const Text('Atur ulang kata sandi', style: AppType.h3),
-              content: Form(
-                key: dialogFormKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'Masukkan email akunmu dan kami akan mengirimkan tautan pengaturan '
-                      'ulang kata sandi.',
-                      style: AppType.bodySmall.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    if (dialogError != null) ...[
-                      Text(
-                        dialogError!,
-                        style: AppType.bodySmall.copyWith(
-                          color: AppColors.error,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                    ],
-                    TextFormField(
-                      controller: emailCtrl,
-                      keyboardType: TextInputType.emailAddress,
-                      validator: AuthValidators.email,
-                      style: AppType.body.copyWith(color: AppColors.text),
-                      decoration: const InputDecoration(
-                        hintText: 'kamu@contoh.com',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: sending
-                      ? null
-                      : () => Navigator.of(dialogContext).pop(),
-                  child: const Text(
-                    'Batal',
-                    style: TextStyle(color: AppColors.textMuted),
-                  ),
-                ),
-                FilledButton(
-                  onPressed: sending
-                      ? null
-                      : () async {
-                          if (!(dialogFormKey.currentState?.validate() ??
-                              false)) {
-                            return;
-                          }
-                          setDialogState(() {
-                            sending = true;
-                            dialogError = null;
-                          });
-                          try {
-                            await AuthService.instance.resetPassword(
-                              email: emailCtrl.text,
-                            );
-                            if (dialogContext.mounted) {
-                              Navigator.of(dialogContext).pop();
-                            }
-                            if (mounted) {
-                              ScaffoldMessenger.of(this.context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Email atur ulang kata sandi terkirim. Periksa kotak masukmu.',
-                                  ),
-                                ),
-                              );
-                            }
-                          } catch (error) {
-                            setDialogState(() {
-                              sending = false;
-                              dialogError = AuthService.instance.friendlyError(
-                                error,
-                              );
-                            });
-                          }
-                        },
-                  child: Text(sending ? 'Mengirim...' : 'Kirim tautan'),
-                ),
-              ],
-            );
-          },
-        );
-      },
+      builder: (_) =>
+          _ForgotPasswordDialog(initialEmail: _emailController.text.trim()),
     );
-    emailCtrl.dispose();
+    if (sent == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Email atur ulang kata sandi terkirim. Periksa kotak masukmu.',
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -266,6 +176,100 @@ class _LoginScreenState extends State<LoginScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ForgotPasswordDialog extends StatefulWidget {
+  const _ForgotPasswordDialog({required this.initialEmail});
+
+  final String initialEmail;
+
+  @override
+  State<_ForgotPasswordDialog> createState() => _ForgotPasswordDialogState();
+}
+
+class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialEmail,
+  );
+  final _formKey = GlobalKey<FormState>();
+  bool _sending = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      await AuthService.instance.resetPassword(email: _controller.text);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _error = AuthService.instance.friendlyError(error);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.surface,
+      title: const Text('Atur ulang kata sandi', style: AppType.h3),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Masukkan email akunmu dan kami akan mengirimkan tautan pengaturan '
+              'ulang kata sandi.',
+              style: AppType.bodySmall.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            if (_error != null) ...[
+              Text(
+                _error!,
+                style: AppType.bodySmall.copyWith(color: AppColors.error),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+            TextFormField(
+              controller: _controller,
+              keyboardType: TextInputType.emailAddress,
+              validator: AuthValidators.email,
+              style: AppType.body.copyWith(color: AppColors.text),
+              decoration: const InputDecoration(hintText: 'kamu@contoh.com'),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _sending ? null : () => Navigator.of(context).pop(false),
+          child: const Text(
+            'Batal',
+            style: TextStyle(color: AppColors.textMuted),
+          ),
+        ),
+        FilledButton(
+          onPressed: _sending ? null : _submit,
+          child: Text(_sending ? 'Mengirim...' : 'Kirim tautan'),
+        ),
+      ],
     );
   }
 }

@@ -296,100 +296,18 @@ class _MyListScreenState extends State<MyListScreen> {
   }
 
   Future<void> _editProfileName() async {
-    final nameCtrl = TextEditingController(
-      text: AuthService.instance.displayName,
-    );
-    final dialogKey = GlobalKey<FormState>();
-    var saving = false;
-    String? dialogError;
-
-    await showDialog<void>(
+    final updated = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              backgroundColor: AppColors.surface,
-              title: const Text('Ubah nama tampilan', style: AppType.h3),
-              content: Form(
-                key: dialogKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (dialogError != null) ...[
-                      Text(
-                        dialogError!,
-                        style: AppType.bodySmall.copyWith(
-                          color: AppColors.error,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                    ],
-                    TextFormField(
-                      controller: nameCtrl,
-                      validator: AuthValidators.fullName,
-                      textCapitalization: TextCapitalization.words,
-                      style: AppType.body.copyWith(color: AppColors.text),
-                      decoration: const InputDecoration(hintText: 'Nama kamu'),
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: saving
-                      ? null
-                      : () => Navigator.of(dialogContext).pop(),
-                  child: const Text(
-                    'Batal',
-                    style: TextStyle(color: AppColors.textMuted),
-                  ),
-                ),
-                FilledButton(
-                  onPressed: saving
-                      ? null
-                      : () async {
-                          if (!(dialogKey.currentState?.validate() ?? false)) {
-                            return;
-                          }
-                          setDialogState(() {
-                            saving = true;
-                            dialogError = null;
-                          });
-                          try {
-                            await AuthService.instance.updateProfile(
-                              fullName: nameCtrl.text,
-                            );
-                            if (dialogContext.mounted) {
-                              Navigator.of(dialogContext).pop();
-                            }
-                            if (mounted) {
-                              setState(() {});
-                              ScaffoldMessenger.of(this.context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Nama profil diperbarui.'),
-                                ),
-                              );
-                            }
-                          } catch (error) {
-                            setDialogState(() {
-                              saving = false;
-                              dialogError = AuthService.instance.friendlyError(
-                                error,
-                              );
-                            });
-                          }
-                        },
-                  child: Text(saving ? 'Menyimpan...' : 'Simpan'),
-                ),
-              ],
-            );
-          },
-        );
-      },
+      builder: (_) => _EditDisplayNameDialog(
+        initialName: AuthService.instance.displayName,
+      ),
     );
-    nameCtrl.dispose();
+    if (updated == true && mounted) {
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Nama profil diperbarui.')),
+      );
+    }
   }
 
   Future<void> _showAccountSheet() async {
@@ -656,6 +574,92 @@ class _MyListScreenState extends State<MyListScreen> {
           child: child,
         );
       },
+    );
+  }
+}
+
+class _EditDisplayNameDialog extends StatefulWidget {
+  const _EditDisplayNameDialog({required this.initialName});
+
+  final String initialName;
+
+  @override
+  State<_EditDisplayNameDialog> createState() => _EditDisplayNameDialogState();
+}
+
+class _EditDisplayNameDialogState extends State<_EditDisplayNameDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialName,
+  );
+  final _formKey = GlobalKey<FormState>();
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await AuthService.instance.updateProfile(fullName: _controller.text);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = AuthService.instance.friendlyError(error);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.surface,
+      title: const Text('Ubah nama tampilan', style: AppType.h3),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_error != null) ...[
+              Text(
+                _error!,
+                style: AppType.bodySmall.copyWith(color: AppColors.error),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+            TextFormField(
+              controller: _controller,
+              validator: AuthValidators.fullName,
+              textCapitalization: TextCapitalization.words,
+              style: AppType.body.copyWith(color: AppColors.text),
+              decoration: const InputDecoration(hintText: 'Nama kamu'),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+          child: const Text(
+            'Batal',
+            style: TextStyle(color: AppColors.textMuted),
+          ),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _submit,
+          child: Text(_saving ? 'Menyimpan...' : 'Simpan'),
+        ),
+      ],
     );
   }
 }
