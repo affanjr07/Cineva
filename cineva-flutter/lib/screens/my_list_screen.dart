@@ -1,12 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
-import '../api/api_client.dart';
 import '../screens/auth/auth_validators.dart';
 import '../screens/auth/reset_password_screen.dart';
 import '../screens/movie_detail_screen.dart';
 import '../screens/series_detail_screen.dart';
-import '../services/app_config.dart';
 import '../services/auth_service.dart';
 import '../stores/bookmark_store.dart';
 import '../stores/watch_history_store.dart';
@@ -392,354 +392,398 @@ class _MyListScreenState extends State<MyListScreen> {
     nameCtrl.dispose();
   }
 
-  Future<void> _editServerUrl() async {
-    final urlCtrl = TextEditingController(
-      text: AppConfig.instance.resolvedApiUrl,
-    );
-    final dialogKey = GlobalKey<FormState>();
-    String? dialogError;
-    var saving = false;
-
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              backgroundColor: AppColors.surface,
-              title: const Text('Alamat Server API', style: AppType.h3),
-              content: Form(
-                key: dialogKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'Ubah jika menjalankan server di komputer/host lain pada jaringan yang sama (contoh: http://192.168.1.10:8080).',
-                      style: AppType.bodySmall.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    TextFormField(
-                      controller: urlCtrl,
-                      keyboardType: TextInputType.url,
-                      style: AppType.body.copyWith(color: AppColors.text),
-                      decoration: const InputDecoration(
-                        hintText: 'http://192.168.1.10:8080',
-                      ),
-                      validator: (v) {
-                        final raw = (v ?? '').trim();
-                        if (raw.isEmpty) return null;
-                        final uri = Uri.tryParse(raw);
-                        if (uri == null ||
-                            !uri.hasScheme ||
-                            (!uri.isScheme('http') && !uri.isScheme('https'))) {
-                          return 'Gunakan URL diawali http:// atau https://';
-                        }
-                        return null;
-                      },
-                    ),
-                    if (dialogError != null) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        dialogError!,
-                        style: AppType.bodySmall.copyWith(
-                          color: AppColors.error,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: saving
-                      ? null
-                      : () async {
-                          setDialogState(() => saving = true);
-                          await AppConfig.instance.setCustomApiUrl(null);
-                          await ConfigApi(ApiClient()).syncRemoteConfig();
-                          if (dialogContext.mounted) {
-                            Navigator.of(dialogContext).pop();
-                          }
-                          if (mounted) {
-                            ScaffoldMessenger.of(this.context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Alamat server dikembalikan ke bawaan.',
-                                ),
-                              ),
-                            );
-                          }
-                        },
-                  child: const Text(
-                    'Reset',
-                    style: TextStyle(color: AppColors.textSecondary),
-                  ),
-                ),
-                TextButton(
-                  onPressed: saving
-                      ? null
-                      : () => Navigator.of(dialogContext).pop(),
-                  child: const Text(
-                    'Batal',
-                    style: TextStyle(color: AppColors.textMuted),
-                  ),
-                ),
-                FilledButton(
-                  onPressed: saving
-                      ? null
-                      : () async {
-                          if (!(dialogKey.currentState?.validate() ?? false)) {
-                            return;
-                          }
-                          setDialogState(() {
-                            saving = true;
-                            dialogError = null;
-                          });
-                          await AppConfig.instance.setCustomApiUrl(urlCtrl.text);
-                          await ConfigApi(ApiClient()).syncRemoteConfig();
-                          if (dialogContext.mounted) {
-                            Navigator.of(dialogContext).pop();
-                          }
-                          if (mounted) {
-                            ScaffoldMessenger.of(this.context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Server API disimpan: ${AppConfig.instance.resolvedApiUrl}',
-                                ),
-                              ),
-                            );
-                          }
-                        },
-                  child: Text(saving ? 'Menyimpan...' : 'Simpan'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-    urlCtrl.dispose();
-  }
-
   Future<void> _showAccountSheet() async {
     final auth = AuthService.instance;
     await auth.refreshProfile();
     if (!mounted) return;
     final name = auth.displayName;
     final email = auth.currentUser?.email ?? '';
+    final savedCount = BookmarkStore.instance.items.length;
+    final historyCount = WatchHistoryStore.instance.items.length;
+    final drawerWidth = math.min(
+      MediaQuery.sizeOf(context).width * 0.84,
+      340.0,
+    );
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
 
-    await showModalBottomSheet<void>(
+    await showGeneralDialog<void>(
       context: context,
-      backgroundColor: AppColors.surface,
-      showDragHandle: true,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (sheetContext) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.xxl,
-            AppSpacing.sm,
-            AppSpacing.xxl,
-            AppSpacing.xxl,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 54,
-                    height: 54,
-                    decoration: BoxDecoration(
-                      gradient: AppGradients.accentGlow,
-                      borderRadius: BorderRadius.circular(AppRadius.lg),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      _accountInitial,
-                      style: AppType.h2.copyWith(color: AppColors.text),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.lg),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppType.title.copyWith(fontSize: 17),
-                        ),
-                        if (email.isNotEmpty) ...[
-                          const SizedBox(height: 3),
-                          Text(
-                            email,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppType.bodySmall,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceLight,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(color: AppColors.border),
+      barrierDismissible: true,
+      barrierLabel: 'Tutup menu akun',
+      barrierColor: Colors.black.withValues(alpha: 0.66),
+      transitionDuration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 260),
+      pageBuilder: (dialogContext, animation, secondaryAnimation) {
+        return Align(
+          alignment: Alignment.centerRight,
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              width: drawerWidth,
+              height: double.infinity,
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.horizontal(
+                  left: Radius.circular(AppRadius.xxl),
                 ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.verified_user_outlined,
-                      color: AppColors.success,
-                      size: 18,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        'Masuk dengan aman melalui Supabase',
-                        style: AppType.bodySmall.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                border: Border(left: BorderSide(color: AppColors.border)),
               ),
-              const SizedBox(height: AppSpacing.md),
-              ListenableBuilder(
-                listenable: AppConfig.instance,
-                builder: (context, _) {
-                  return InkWell(
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      _editServerUrl();
-                    },
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    child: Container(
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceLight,
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: Row(
+              child: SafeArea(
+                left: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.xl,
+                    AppSpacing.lg,
+                    AppSpacing.xl,
+                    AppSpacing.xl,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
                         children: [
-                          const Icon(
-                            Icons.dns_outlined,
-                            color: AppColors.primarySoft,
-                            size: 18,
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Server API',
+                                  'AKUN',
                                   style: AppType.caption.copyWith(
-                                    color: AppColors.textMuted,
-                                    fontSize: 9.5,
+                                    color: AppColors.primarySoft,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
-                                Text(
-                                  AppConfig.instance.resolvedApiUrl,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppType.bodySmall.copyWith(
-                                    color: AppColors.text,
+                                const Text('Profil Saya', style: AppType.h3),
+                              ],
+                            ),
+                          ),
+                          CinemaIconButton(
+                            icon: Icons.close_rounded,
+                            tooltip: 'Tutup menu akun',
+                            size: 42,
+                            iconSize: 20,
+                            onPressed: () => Navigator.of(dialogContext).pop(),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+                      Container(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              AppColors.surfaceLight,
+                              AppColors.surfaceHigh.withValues(alpha: 0.85),
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(AppRadius.xl),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  width: 54,
+                                  height: 54,
+                                  decoration: BoxDecoration(
+                                    gradient: AppGradients.accentGlow,
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.lg,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: AppColors.primary.withValues(
+                                          alpha: 0.28,
+                                        ),
+                                        blurRadius: 16,
+                                        offset: const Offset(0, 6),
+                                      ),
+                                    ],
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    _accountInitial,
+                                    style: AppType.h2.copyWith(
+                                      color: AppColors.text,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.md),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppType.title.copyWith(
+                                          fontSize: 17,
+                                        ),
+                                      ),
+                                      if (email.isNotEmpty) ...[
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          email,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppType.bodySmall,
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
+                            const SizedBox(height: AppSpacing.lg),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _DrawerStatPill(
+                                    label: 'Tersimpan',
+                                    value: '$savedCount',
+                                    onTap: () {
+                                      Navigator.of(dialogContext).pop();
+                                      if (mounted) {
+                                        setState(() => _selectedTab = 0);
+                                      }
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                Expanded(
+                                  child: _DrawerStatPill(
+                                    label: 'Riwayat',
+                                    value: '$historyCount',
+                                    onTap: () {
+                                      Navigator.of(dialogContext).pop();
+                                      if (mounted) {
+                                        setState(() => _selectedTab = 1);
+                                      }
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xxl),
+                      Text(
+                        'PENGATURAN AKUN',
+                        style: AppType.caption.copyWith(
+                          color: AppColors.textMuted,
+                          fontSize: 9.5,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      _DrawerMenuItem(
+                        icon: Icons.edit_outlined,
+                        title: 'Ubah nama',
+                        subtitle: 'Perbarui nama tampilan profil',
+                        onTap: () {
+                          Navigator.of(dialogContext).pop();
+                          _editProfileName();
+                        },
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      _DrawerMenuItem(
+                        icon: Icons.lock_reset_rounded,
+                        title: 'Kata sandi',
+                        subtitle: 'Ganti kata sandi akun kamu',
+                        onTap: () {
+                          Navigator.of(dialogContext).pop();
+                          Navigator.of(context).push(
+                            cinevaPageRoute(const ResetPasswordScreen()),
+                          );
+                        },
+                      ),
+                      const Spacer(),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          Navigator.of(dialogContext).pop();
+                          try {
+                            await auth.signOut();
+                          } catch (error) {
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(auth.friendlyError(error)),
+                              ),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.logout_rounded, size: 19),
+                        label: const Text('Keluar'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.error,
+                          side: BorderSide(
+                            color: AppColors.error.withValues(alpha: 0.42),
                           ),
-                          const Icon(
-                            Icons.chevron_right_rounded,
-                            color: AppColors.textMuted,
-                            size: 19,
+                          backgroundColor: AppColors.error.withValues(
+                            alpha: 0.08,
                           ),
-                        ],
+                          minimumSize: const Size(48, 54),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(AppRadius.lg),
+                          ),
+                        ),
                       ),
-                    ),
-                  );
-                },
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(height: AppSpacing.lg),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.of(sheetContext).pop();
-                        _editProfileName();
-                      },
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: const Text('Ubah nama'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.text,
-                        side: const BorderSide(color: AppColors.border),
-                        minimumSize: const Size(48, 48),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.of(sheetContext).pop();
-                        Navigator.of(context).push(
-                          cinevaPageRoute(const ResetPasswordScreen()),
-                        );
-                      },
-                      icon: const Icon(Icons.lock_reset_rounded, size: 18),
-                      label: const Text('Kata sandi'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.text,
-                        side: const BorderSide(color: AppColors.border),
-                        minimumSize: const Size(48, 48),
-                      ),
-                    ),
-                  ),
-                ],
+            ),
+          ),
+        );
+      },
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(1, 0),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        );
+      },
+    );
+  }
+}
+
+class _DrawerStatPill extends StatelessWidget {
+  const _DrawerStatPill({
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface.withValues(alpha: 0.72),
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm + 2,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value,
+                style: AppType.title.copyWith(
+                  fontSize: 16,
+                  color: AppColors.text,
+                ),
               ),
-              const SizedBox(height: AppSpacing.md),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  Navigator.of(sheetContext).pop();
-                  try {
-                    await auth.signOut();
-                  } catch (error) {
-                    if (!mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(auth.friendlyError(error))),
-                    );
-                  }
-                },
-                icon: const Icon(Icons.logout_rounded, size: 19),
-                label: const Text('Keluar'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.error,
-                  side: BorderSide(
-                    color: AppColors.error.withValues(alpha: 0.42),
-                  ),
-                  minimumSize: const Size(48, 54),
+              const SizedBox(height: 1),
+              Text(
+                label,
+                style: AppType.bodySmall.copyWith(
+                  color: AppColors.textMuted,
+                  fontSize: 11,
                 ),
               ),
             ],
           ),
-        );
-      },
+        ),
+      ),
+    );
+  }
+}
+
+class _DrawerMenuItem extends StatelessWidget {
+  const _DrawerMenuItem({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surfaceLight,
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                alignment: Alignment.center,
+                child: Icon(icon, size: 19, color: AppColors.primarySoft),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: AppType.body.copyWith(
+                        color: AppColors.text,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.bodySmall.copyWith(fontSize: 11.5),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 19,
+                color: AppColors.textMuted,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -891,6 +935,8 @@ class _AccountButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
+      container: true,
+      excludeSemantics: true,
       label: 'Buka menu akun',
       child: Material(
         color: Colors.transparent,

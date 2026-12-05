@@ -6,6 +6,7 @@ import 'package:cineva_flutter/api/groq_client.dart';
 import 'package:cineva_flutter/screens/ai_screen.dart';
 import 'package:cineva_flutter/screens/home_screen.dart';
 import 'package:cineva_flutter/screens/movie_detail_screen.dart';
+import 'package:cineva_flutter/screens/my_list_screen.dart';
 import 'package:cineva_flutter/screens/search_screen.dart';
 import 'package:cineva_flutter/screens/series_detail_screen.dart';
 import 'package:cineva_flutter/stores/bookmark_store.dart';
@@ -359,5 +360,24 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('1:30 / 50:00'), findsOneWidget);
+  });
+
+  testWidgets('MyListScreen opens right-sliding account drawer without Supabase/Server API cards', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(_wrapApp(const MyListScreen()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel('Buka menu akun'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Profil Saya'), findsOneWidget);
+    expect(find.text('Ubah nama'), findsOneWidget);
+    expect(find.text('Kata sandi'), findsOneWidget);
+    expect(find.text('Keluar'), findsOneWidget);
+    expect(find.text('Masuk dengan aman melalui Supabase'), findsNothing);
+    expect(find.text('Server API'), findsNothing);
+    semantics.dispose();
   });
 }
