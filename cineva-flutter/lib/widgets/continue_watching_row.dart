@@ -34,7 +34,7 @@ class ContinueWatchingRow extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.md),
               SizedBox(
-                height: 134,
+                height: 138,
                 child: ListView.builder(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.only(
@@ -64,7 +64,12 @@ class _ContinueWatchingCard extends StatelessWidget {
     if (item.type == 'series') {
       Navigator.of(context).push(
         cinevaPageRoute(
-          SeriesDetailScreen(id: item.id, poster: item.posterImg),
+          SeriesDetailScreen(
+            id: item.id,
+            poster: item.posterImg,
+            initialSeason: item.season > 0 ? item.season : null,
+            initialEpisode: item.episode > 0 ? item.episode : null,
+          ),
         ),
       );
     } else {
@@ -80,12 +85,19 @@ class _ContinueWatchingCard extends StatelessWidget {
     final seasonLabel = isSeries && item.season > 0
         ? 'S${item.season} E${item.episode}'
         : null;
+    final progress = item.progressFraction;
+    final hasProgress = progress > 0;
+    final timeLabel = item.positionSeconds > 0
+        ? (item.durationSeconds > 0
+              ? '${item.formattedPosition} / ${item.formattedDuration}'
+              : item.formattedPosition)
+        : null;
 
     return Semantics(
       button: true,
       label: 'Lanjutkan ${item.title}',
       child: Container(
-        width: 210,
+        width: 214,
         margin: const EdgeInsets.only(right: AppSpacing.md),
         decoration: BoxDecoration(
           color: AppColors.surface,
@@ -169,7 +181,7 @@ class _ContinueWatchingCard extends StatelessWidget {
                 Positioned(
                   left: AppSpacing.md,
                   right: AppSpacing.md,
-                  bottom: AppSpacing.sm,
+                  bottom: hasProgress ? AppSpacing.md : AppSpacing.sm,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
@@ -207,11 +219,51 @@ class _ContinueWatchingCard extends StatelessWidget {
                               ),
                             ),
                           ],
+                          if (timeLabel != null) ...[
+                            const SizedBox(width: AppSpacing.xs),
+                            Flexible(
+                              child: Align(
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  timeLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppType.caption.copyWith(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 9,
+                                    letterSpacing: 0.3,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ],
                   ),
                 ),
+                if (hasProgress)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: SizedBox(
+                      height: 3.5,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          ColoredBox(
+                            color: Colors.white.withValues(alpha: 0.16),
+                          ),
+                          FractionallySizedBox(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: progress,
+                            child: const ColoredBox(color: AppColors.primary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

@@ -2,16 +2,23 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../api/api_client.dart';
 import '../api/groq_client.dart';
 import '../services/auth_service.dart';
 import '../stores/chat_store.dart';
 import '../theme/app_theme.dart';
+import '../utils/routes.dart';
 import '../widgets/chat_input.dart';
 import '../widgets/chat_message_bubble.dart';
 import '../widgets/cinema_ui.dart';
+import 'movie_detail_screen.dart';
+import 'search_screen.dart';
+import 'series_detail_screen.dart';
 
 class AiScreen extends StatefulWidget {
-  const AiScreen({super.key});
+  const AiScreen({super.key, this.client});
+
+  final ApiClient? client;
 
   @override
   State<AiScreen> createState() => _AiScreenState();
@@ -80,6 +87,7 @@ class _AiScreenState extends State<AiScreen> {
       final reply = await GroqClient.sendChatMessage(
         history,
         userName: AuthService.instance.displayName,
+        client: widget.client,
       );
       await ChatStore.instance.addMessage(
         convId,
@@ -87,9 +95,9 @@ class _AiScreenState extends State<AiScreen> {
       );
     } catch (e) {
       debugPrint('Groq AI error: $e');
-      final errorText = GroqClient.isConfigured
-          ? 'Maaf, terjadi kesalahan. Silakan coba lagi.'
-          : 'GROQ_API_KEY belum terbaca. Jalankan ulang aplikasi dengan --dart-define-from-file=.env.';
+      final errorText = e is ApiException
+          ? e.message
+          : 'Maaf, terjadi kesalahan. Silakan coba lagi.';
       await ChatStore.instance.addMessage(
         convId,
         ChatMessageData(role: 'model', text: errorText),
@@ -415,6 +423,63 @@ class _AiScreenState extends State<AiScreen> {
     );
   }
 
+  Future<void> _openRecommendedTitle(String title) async {
+    final searchApi = SearchApi(widget.client ?? ApiClient());
+    try {
+      final results = await searchApi.search(title);
+      if (!mounted) return;
+      if (results.length == 1) {
+        final match = results.first;
+        Navigator.of(context).push(
+          cinevaPageRoute(
+            match.type == 'series'
+                ? SeriesDetailScreen(
+                    id: match.id,
+                    poster: match.posterImg,
+                    client: widget.client,
+                  )
+                : MovieDetailScreen(
+                    id: match.id,
+                    poster: match.posterImg,
+                    client: widget.client,
+                  ),
+          ),
+        );
+        return;
+      }
+      final normalized = title.trim().toLowerCase();
+      final exact = results.where(
+        (r) => r.title.trim().toLowerCase() == normalized,
+      );
+      if (exact.isNotEmpty) {
+        final match = exact.first;
+        Navigator.of(context).push(
+          cinevaPageRoute(
+            match.type == 'series'
+                ? SeriesDetailScreen(
+                    id: match.id,
+                    poster: match.posterImg,
+                    client: widget.client,
+                  )
+                : MovieDetailScreen(
+                    id: match.id,
+                    poster: match.posterImg,
+                    client: widget.client,
+                  ),
+          ),
+        );
+        return;
+      }
+    } catch (_) {}
+
+    if (!mounted) return;
+    Navigator.of(context).push(
+      cinevaPageRoute(
+        SearchScreen(initialQuery: title, client: widget.client),
+      ),
+    );
+  }
+
   Widget _messages(List<ChatMessageData> messages) {
     return ListView.builder(
       controller: _scrollController,
@@ -422,7 +487,10 @@ class _AiScreenState extends State<AiScreen> {
       itemCount: messages.length + (_loading ? 1 : 0),
       itemBuilder: (context, index) {
         if (index == messages.length) return const _TypingIndicator();
-        return ChatMessageBubble(message: messages[index]);
+        return ChatMessageBubble(
+          message: messages[index],
+          onTapTitle: _openRecommendedTitle,
+        );
       },
     );
   }

@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'api/api_client.dart';
 import 'screens/ai_screen.dart';
 import 'screens/auth/auth_gate.dart';
 import 'screens/explore_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/my_list_screen.dart';
 import 'screens/search_screen.dart';
+import 'services/app_config.dart';
 import 'services/auth_service.dart';
 import 'stores/bookmark_store.dart';
 import 'stores/chat_store.dart';
@@ -28,6 +32,7 @@ Future<void> main() async {
     ),
   );
 
+  await AppConfig.instance.load();
   await AuthService.instance.initialize();
   runApp(const CinevaApp());
 }
@@ -62,6 +67,7 @@ class _CinevaHomeState extends State<CinevaHome> {
   @override
   void initState() {
     super.initState();
+    unawaited(ConfigApi(ApiClient()).syncRemoteConfig());
     BookmarkStore.instance.load();
     SearchHistoryStore.instance.load();
     ChatStore.instance.load();

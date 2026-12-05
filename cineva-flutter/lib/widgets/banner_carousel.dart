@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../screens/movie_detail_screen.dart';
+import '../screens/search_screen.dart';
 import '../screens/series_detail_screen.dart';
 import '../theme/app_theme.dart';
 import '../utils/routes.dart';
@@ -75,6 +77,7 @@ class _BannerCarouselState extends State<BannerCarousel> {
             itemCount: widget.slides.length,
             onPageChanged: (i) => setState(() => _activeIndex = i),
             itemBuilder: (_, i) => SlideItem(
+              key: ValueKey(widget.slides[i].key),
               slide: widget.slides[i],
               active: i == _activeIndex,
               playing: widget.isVisible,
@@ -244,18 +247,26 @@ class _SlideItemState extends State<SlideItem> with WidgetsBindingObserver {
 
   void _openTitle() {
     final id = widget.slide.movieId;
-    if (id == null || id.isEmpty) return;
-    if (widget.slide.type == 'series') {
+    if (id != null && id.isNotEmpty) {
+      if (widget.slide.type == 'series') {
+        Navigator.of(context).push(
+          cinevaPageRoute(
+            SeriesDetailScreen(id: id, poster: widget.slide.posterImg),
+          ),
+        );
+      } else {
+        Navigator.of(context).push(
+          cinevaPageRoute(
+            MovieDetailScreen(id: id, poster: widget.slide.posterImg),
+          ),
+        );
+      }
+      return;
+    }
+
+    if (widget.slide.title.trim().isNotEmpty) {
       Navigator.of(context).push(
-        cinevaPageRoute(
-          SeriesDetailScreen(id: id, poster: widget.slide.posterImg),
-        ),
-      );
-    } else {
-      Navigator.of(context).push(
-        cinevaPageRoute(
-          MovieDetailScreen(id: id, poster: widget.slide.posterImg),
-        ),
+        cinevaPageRoute(SearchScreen(initialQuery: widget.slide.title.trim())),
       );
     }
   }
@@ -285,12 +296,13 @@ class _SlideItemState extends State<SlideItem> with WidgetsBindingObserver {
         ),
       );
     } else if (slide.posterImg.isNotEmpty) {
-      hero = Image.network(
-        slide.posterImg,
+      hero = CachedNetworkImage(
+        imageUrl: slide.posterImg,
         fit: BoxFit.cover,
         width: screenWidth,
         height: height,
-        errorBuilder: (_, _, _) => _textFallback(slide),
+        placeholder: (_, _) => _textFallback(slide),
+        errorWidget: (_, _, _) => _textFallback(slide),
       );
     } else {
       hero = _textFallback(slide);
@@ -403,11 +415,21 @@ class _SlideItemState extends State<SlideItem> with WidgetsBindingObserver {
                         ),
                       ],
                       const SizedBox(height: AppSpacing.lg),
-                      if (slide.movieId != null && slide.movieId!.isNotEmpty)
+                      if ((slide.movieId != null && slide.movieId!.isNotEmpty) ||
+                          slide.title.trim().isNotEmpty)
                         FilledButton.icon(
                           onPressed: _openTitle,
-                          icon: const Icon(Icons.play_arrow_rounded, size: 21),
-                          label: const Text('Tonton sekarang'),
+                          icon: Icon(
+                            slide.movieId != null && slide.movieId!.isNotEmpty
+                                ? Icons.play_arrow_rounded
+                                : Icons.search_rounded,
+                            size: 21,
+                          ),
+                          label: Text(
+                            slide.movieId != null && slide.movieId!.isNotEmpty
+                                ? 'Tonton sekarang'
+                                : 'Cari di katalog',
+                          ),
                           style: FilledButton.styleFrom(
                             backgroundColor: AppColors.primary,
                             padding: const EdgeInsets.symmetric(

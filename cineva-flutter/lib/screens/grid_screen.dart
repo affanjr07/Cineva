@@ -74,10 +74,14 @@ class _GridScreenState extends State<GridScreen> {
         _page += 1;
         if (data.isEmpty) _hasMore = false;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       if (refresh) {
-        setState(() => _error = 'Gagal memuat film.');
+        setState(
+          () => _error = e is ApiException
+              ? e.message
+              : 'Gagal memuat film.',
+        );
       }
     } finally {
       if (mounted) {

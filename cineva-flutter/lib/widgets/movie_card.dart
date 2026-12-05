@@ -30,7 +30,8 @@ class _MovieCardState extends State<MovieCard> {
   double _posterWidth() {
     if (widget.width != null) return widget.width!;
     final screenWidth = MediaQuery.of(context).size.width;
-    return (screenWidth - AppSpacing.lg * 2 - AppSpacing.md * 2) / 3;
+    final raw = (screenWidth - AppSpacing.lg * 2 - AppSpacing.md * 2) / 3;
+    return raw.clamp(92.0, 126.0);
   }
 
   void _open() {

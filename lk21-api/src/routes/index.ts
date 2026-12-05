@@ -22,6 +22,8 @@ import {
 } from '../controllers/series';
 
 import { downloadMovie, downloadSeries } from '@/controllers/download';
+import { getAppConfig } from '@/controllers/config';
+import { aiChat, aiRecommendations } from '@/controllers/ai';
 
 const router: IRouter = Router();
 
@@ -53,5 +55,9 @@ router.get('/series/:id/streams', streamSeries);
 router.get('/series/:id/downloads', downloadSeries);
 
 router.get('/search/:title', searchedMoviesOrSeries);
+
+router.get('/config', getAppConfig);
+router.post('/ai/chat', aiChat);
+router.post('/ai/recommendations', aiRecommendations);
 
 export default router;

@@ -13,21 +13,27 @@ import '../utils/routes.dart';
 import '../widgets/cinema_ui.dart';
 import '../widgets/states.dart';
 
+enum SearchTypeFilter { all, movies, series }
+
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  const SearchScreen({super.key, this.initialQuery, this.client});
+
+  final String? initialQuery;
+  final ApiClient? client;
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
 }
 
 class _SearchScreenState extends State<SearchScreen> {
-  final _client = ApiClient();
+  late final ApiClient _client = widget.client ?? ApiClient();
   late final SearchApi _searchApi = SearchApi(_client);
 
   final _controller = TextEditingController();
   Timer? _debounce;
   final _focusNode = FocusNode();
   List<SearchResult> _results = [];
+  SearchTypeFilter _typeFilter = SearchTypeFilter.all;
   bool _loading = false;
   bool _searched = false;
   String? _error;
@@ -40,6 +46,19 @@ class _SearchScreenState extends State<SearchScreen> {
     'Sci-Fi',
     'Romance',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialQuery?.trim() ?? '';
+    if (initial.isNotEmpty) {
+      _controller.text = initial;
+      _controller.selection = TextSelection.collapsed(offset: initial.length);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _doSearch(initial);
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -70,9 +89,13 @@ class _SearchScreenState extends State<SearchScreen> {
         _searched = true;
       });
       SearchHistoryStore.instance.add(text);
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      setState(() => _error = 'Pencarian gagal. Periksa koneksi internet kamu.');
+      setState(
+        () => _error = e is ApiException
+            ? e.message
+            : 'Pencarian gagal. Periksa koneksi internet kamu.',
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -107,12 +130,22 @@ class _SearchScreenState extends State<SearchScreen> {
     if (item.type == 'series') {
       Navigator.of(context).push(
         cinevaPageRoute(
-          SeriesDetailScreen(id: item.id, poster: item.posterImg),
+          SeriesDetailScreen(
+            id: item.id,
+            poster: item.posterImg,
+            client: widget.client,
+          ),
         ),
       );
     } else {
       Navigator.of(context).push(
-        cinevaPageRoute(MovieDetailScreen(id: item.id, poster: item.posterImg)),
+        cinevaPageRoute(
+          MovieDetailScreen(
+            id: item.id,
+            poster: item.posterImg,
+            client: widget.client,
+          ),
+        ),
       );
     }
   }
@@ -125,11 +158,18 @@ class _SearchScreenState extends State<SearchScreen> {
         bottom: false,
         child: Column(
           children: [
-            const ScreenHeader(
+            ScreenHeader(
               title: 'Cari',
               eyebrow: 'TEMUKAN TONTONAN BARU',
               subtitle: 'Film, serial, dan berbagai tontonan pilihan.',
-              padding: EdgeInsets.fromLTRB(
+              trailing: Navigator.of(context).canPop()
+                  ? CinemaIconButton(
+                      icon: Icons.arrow_back_rounded,
+                      tooltip: 'Kembali',
+                      onPressed: () => Navigator.of(context).pop(),
+                    )
+                  : null,
+              padding: const EdgeInsets.fromLTRB(
                 AppSpacing.lg,
                 AppSpacing.md,
                 AppSpacing.lg,
@@ -315,42 +355,100 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
+  List<SearchResult> get _filteredResults {
+    switch (_typeFilter) {
+      case SearchTypeFilter.all:
+        return _results;
+      case SearchTypeFilter.movies:
+        return _results.where((r) => r.type != 'series').toList();
+      case SearchTypeFilter.series:
+        return _results.where((r) => r.type == 'series').toList();
+    }
+  }
+
   Widget _buildResults() {
+    final filtered = _filteredResults;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.lg,
+            AppSpacing.xs,
+            AppSpacing.lg,
             AppSpacing.sm,
+          ),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                FilterPill(
+                  label: 'Semua (${_results.length})',
+                  selected: _typeFilter == SearchTypeFilter.all,
+                  onTap: () =>
+                      setState(() => _typeFilter = SearchTypeFilter.all),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                FilterPill(
+                  label:
+                      'Film (${_results.where((r) => r.type != 'series').length})',
+                  selected: _typeFilter == SearchTypeFilter.movies,
+                  onTap: () =>
+                      setState(() => _typeFilter = SearchTypeFilter.movies),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                FilterPill(
+                  label:
+                      'Serial (${_results.where((r) => r.type == 'series').length})',
+                  selected: _typeFilter == SearchTypeFilter.series,
+                  onTap: () =>
+                      setState(() => _typeFilter = SearchTypeFilter.series),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.xs,
             AppSpacing.lg,
             AppSpacing.md,
           ),
           child: Text(
-            '${_results.length} HASIL UNTUK “${_controller.text.toUpperCase()}”',
+            '${filtered.length} HASIL UNTUK “${_controller.text.toUpperCase()}”',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: AppType.caption.copyWith(color: AppColors.primarySoft),
           ),
         ),
-        Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              0,
-              AppSpacing.lg,
-              AppSpacing.xxxl,
+        if (filtered.isEmpty)
+          const Expanded(
+            child: EmptyState(
+              icon: Icons.filter_alt_off_rounded,
+              title: 'Tidak ada hasil untuk filter ini',
+              message: 'Pilih filter Semua untuk melihat seluruh hasil.',
             ),
-            itemCount: _results.length,
-            itemBuilder: (context, index) {
-              final item = _results[index];
-              return _SearchResultTile(
-                item: item,
-                onTap: () => _openResult(item),
-              );
-            },
+          )
+        else
+          Expanded(
+            child: ListView.builder(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                0,
+                AppSpacing.lg,
+                AppSpacing.xxxl,
+              ),
+              itemCount: filtered.length,
+              itemBuilder: (context, index) {
+                final item = filtered[index];
+                return _SearchResultTile(
+                  item: item,
+                  onTap: () => _openResult(item),
+                );
+              },
+            ),
           ),
-        ),
       ],
     );
   }

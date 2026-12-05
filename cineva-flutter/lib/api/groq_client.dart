@@ -1,6 +1,4 @@
-import 'dart:convert';
-
-import 'package:http/http.dart' as http;
+import 'api_client.dart';
 
 /// Single message turn exchanged with Cineva AI.
 class ChatMessageData {
@@ -18,139 +16,78 @@ class ChatMessageData {
       );
 }
 
-/// Groq-only AI client used for Cineva AI chat and recommendations.
+/// Client proxy ke backend `/ai/*` sehingga kunci Groq tetap aman di server.
 class GroqClient {
   GroqClient._();
 
-  static const _groqApiKey = String.fromEnvironment('GROQ_API_KEY');
-  static const _groqModel = String.fromEnvironment('GROQ_MODEL');
-
-  static const _endpoint = 'https://api.groq.com/openai/v1/chat/completions';
-  static const _defaultModel = 'openai/gpt-oss-120b';
-
-  static bool get isConfigured => _groqApiKey.trim().isNotEmpty;
-
-  static const _systemPrompt =
-      'Kamu adalah Cineva AI, asisten film cerdas dan interaktif di aplikasi Cineva — aplikasi katalog film dan series Indonesia.\n'
-      '\n'
-      'TUGASMU:\n'
-      '1. Merekomendasikan film/series sesuai mood, genre, topik (termasuk kata singkat seperti "superhero", "sedih", "mind blowing"), aktor, atau preferensi pengguna.\n'
-      '2. Membantu pengguna menebak film/series yang mereka lupa judulnya lewat tanya-jawab interaktif.\n'
-      '3. Menjawab pertanyaan seputar sinopsis, pemeran, urutan nonton, atau fakta film/series secara natural dengan mengingat konteks percakapan sebelumnya.\n'
-      '\n'
-      'ATURAN:\n'
-      '- Jawab dalam Bahasa Indonesia yang santai, ramah, dan interaktif (boleh balas sapaan atau tanya balik jika permintaan masih umum).\n'
-      '- Jika pengguna bertanya hal yang benar-benar di luar dunia film, series, drama, atau hiburan (misalnya coding, matematika, resep), tolak dengan ramah dan arahkan kembali ke topik tontonan.\n'
-      '- JANGAN gunakan simbol bintang (**bold**) atau tanda pagar (#). Tuliskan judul film hanya dengan huruf kapital di awal kata.\n'
-      '- Gunakan emoji singkat (🎬 ⭐ 🍿) secukupnya untuk membuat respons menarik.\n'
-      '- Jangan mengarang — jika tidak yakin, sarankan film serupa yang kamu tahu.\n'
-      '- Max 5 rekomendasi per respons. Setiap rekomendasi: judul + alasan singkat dalam 1 baris.\n'
-      '- Jawab ringkas dan cepat (max 150 kata).';
-
-  static String _buildSystemPrompt({String? userName}) {
-    final trimmedName = userName?.trim() ?? '';
-    final userContext =
-        trimmedName.isNotEmpty &&
-            trimmedName != 'Cineva user' &&
-            trimmedName != 'Pengguna Cineva'
-        ? '\nPENGGUNA:\n- Nama pengguna saat ini adalah "$trimmedName". Sapa atau sebut namanya secara natural saat cocok (misalnya saat menyapa balik atau membuka rekomendasi, seperti "Halo $trimmedName!" atau "Buat kamu $trimmedName..."), jangan berlebihan di setiap kalimat.\n'
-        : '';
-    return '$_systemPrompt$userContext';
-  }
+  static ApiClient? testClient;
 
   static Future<String> sendChatMessage(
     List<ChatMessageData> messages, {
     String? userName,
+    ApiClient? client,
   }) async {
-    final apiKey = _groqApiKey.trim();
-    if (apiKey.isEmpty) {
-      throw Exception('Groq AI API key not configured. Add GROQ_API_KEY to .env');
+    final api = client ?? testClient ?? ApiClient();
+    final data = await api.postJson(
+      '/ai/chat',
+      body: {
+        'messages': messages.map((m) => m.toJson()).toList(),
+        if (userName != null && userName.trim().isNotEmpty)
+          'userName': userName.trim(),
+      },
+      timeout: const Duration(seconds: 45),
+    );
+
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException('Respons Cineva AI tidak valid.');
     }
-
-    final model = _groqModel.trim().isNotEmpty ? _groqModel.trim() : _defaultModel;
-
-    final groqMessages = <Map<String, String>>[
-      {'role': 'system', 'content': _buildSystemPrompt(userName: userName)},
-      ...messages.map(
-        (m) => {
-          'role': m.role == 'user' ? 'user' : 'assistant',
-          'content': m.text,
-        },
-      ),
-    ];
-
-    final res = await http
-        .post(
-          Uri.parse(_endpoint),
-          headers: {
-            'Content-Type': 'application/json; charset=utf-8',
-            'Authorization': 'Bearer $apiKey',
-          },
-          body: jsonEncode({
-            'model': model,
-            'messages': groqMessages,
-            'temperature': 0.7,
-            'max_tokens': 2048,
-          }),
-        )
-        .timeout(const Duration(seconds: 45));
-
-    if (res.statusCode != 200) {
-      throw Exception('Groq AI request failed (${res.statusCode}): ${res.body}');
+    final reply = (data['reply'] as String?)?.trim() ?? '';
+    if (reply.isEmpty) {
+      throw const ApiException('Cineva AI mengembalikan respons kosong.');
     }
-
-    final data = jsonDecode(utf8.decode(res.bodyBytes));
-    final choices = data['choices'] as List?;
-    if (choices == null || choices.isEmpty) {
-      throw Exception('Groq returned empty response.');
-    }
-
-    final content = choices[0]?['message']?['content'] as String? ?? '';
-    if (content.trim().isEmpty) {
-      throw Exception('Groq returned empty response.');
-    }
-
-    return _stripMarkdown(content);
+    return sanitizeReply(reply);
   }
 
-  static String _stripMarkdown(String text) {
-    return text
-        .replaceAll(RegExp(r'\*\*(.+?)\*\*'), r'$1')
-        .replaceAll(RegExp(r'\*(.+?)\*'), r'$1')
-        .replaceAll(RegExp(r'^#{1,6}\s+', multiLine: true), '')
-        .replaceAll(RegExp(r'^>\s?', multiLine: true), '')
-        .replaceAll(RegExp(r'`([^`]+)`'), r'$1')
+  static String sanitizeReply(String text) {
+    final noEmoji = text.replaceAll(
+      RegExp(
+        r'[\u{1F1E6}-\u{1F1FF}\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0E\uFE0F\u200D\u20E3]',
+        unicode: true,
+      ),
+      '',
+    );
+    return noEmoji
+        .split('\n')
+        .map(
+          (line) => line
+              .replaceAll(RegExp(r'[ \t]{2,}'), ' ')
+              .replaceAll(RegExp(r' +([,.!?])'), r'$1')
+              .trimRight(),
+        )
+        .join('\n')
         .trim();
   }
 
-  static Future<List<String>> getRecommendedMovieTitles(String context) async {
-    const prompt =
-        'Pengguna pernah menonton / menyimpan ini di daftar mereka: "{{CONTEXT}}".\n'
-        '\n'
-        'Buat 8 rekomendasi yang SANGAT berkaitan dengan film yang sudah ditonton, urutan prioritas:\n'
-        '1. Sekuel/prequel/bagian lanjutan dari film yang sama.\n'
-        '2. Film dalam universe/alur yang sama.\n'
-        '3. Film dengan genre & nuansa serupa.\n'
-        '\n'
-        'Jangan menyarankan film yang SUDAH ADA di daftar tontonan pengguna. '
-        'Pastikan semua judul adalah film/series mainstream yang populer dan mudah ditemukan.\n'
-        '\n'
-        'PENTING: Balas HANYA dengan judul-judul, satu judul per baris, tanpa nomor, tanpa bintang, '
-        'tanpa deskripsi, tanpa teks lain. Contoh:\n'
-        'Spider-Man 2\n'
-        'Spider-Man 3\n'
-        'The Avengers\n'
-        'Iron Man\n'
-        'Captain America: The Winter Soldier';
-    final message = ChatMessageData(
-      role: 'user',
-      text: prompt.replaceAll('{{CONTEXT}}', context),
+  static Future<List<String>> getRecommendedMovieTitles(
+    String context, {
+    ApiClient? client,
+  }) async {
+    final api = client ?? testClient ?? ApiClient();
+    final data = await api.postJson(
+      '/ai/recommendations',
+      body: {'context': context},
+      timeout: const Duration(seconds: 35),
     );
-    final reply = await sendChatMessage([message]);
-    return reply
-        .split('\n')
-        .map((l) => l.trim().replaceAll(RegExp(r'^[\d.\-•\s]+'), ''))
-        .where((l) => l.length > 1)
+
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException('Respons rekomendasi AI tidak valid.');
+    }
+    final raw = data['titles'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<String>()
+        .map((t) => t.trim())
+        .where((t) => t.length > 1)
         .take(8)
         .toList();
   }

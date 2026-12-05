@@ -67,8 +67,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
       if (loaded == 0) {
         setState(() => _error = 'Data jelajah tidak tersedia.');
       }
-    } catch (_) {
-      if (mounted) setState(() => _error = 'Gagal memuat data jelajah.');
+    } catch (e) {
+      if (mounted) {
+        setState(
+          () => _error = e is ApiException
+              ? e.message
+              : 'Gagal memuat data jelajah.',
+        );
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }

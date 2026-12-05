@@ -20,6 +20,7 @@ class HomeScreen extends StatefulWidget {
     this.isActive = true,
     this.onOpenSearch,
     this.onOpenMyList,
+    this.client,
   });
 
   /// Tab Home sedang aktif di bottom navigation. Saat false, promo banner
@@ -27,13 +28,14 @@ class HomeScreen extends StatefulWidget {
   final bool isActive;
   final VoidCallback? onOpenSearch;
   final VoidCallback? onOpenMyList;
+  final ApiClient? client;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> with RouteAware {
-  final _client = ApiClient();
+  late final ApiClient _client = widget.client ?? ApiClient();
   late final MoviesApi _movies = MoviesApi(_client);
   late final SeriesApi _seriesApi = SeriesApi(_client);
 
@@ -90,10 +92,22 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     // the whole home screen on its skeleton.
     unawaited(_fetchSeries());
 
+    String? fetchError;
+    Future<List<Movie>> capture(Future<List<Movie>> future) async {
+      try {
+        return await future;
+      } catch (e) {
+        fetchError ??= e is ApiException
+            ? e.message
+            : 'Gagal memuat film. Periksa koneksi internet kamu.';
+        return <Movie>[];
+      }
+    }
+
     final results = await Future.wait([
-      _movies.getPopularMovies().catchError((_) => <Movie>[]),
-      _movies.getTopRatedMovies().catchError((_) => <Movie>[]),
-      _movies.getMovies().catchError((_) => <Movie>[]),
+      capture(_movies.getPopularMovies()),
+      capture(_movies.getTopRatedMovies()),
+      capture(_movies.getMovies()),
     ]);
     if (!mounted) return;
 
@@ -109,7 +123,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           .toList();
       _topRated = topRated.take(24).toList();
       _error = failed
-          ? 'Gagal memuat film. Periksa koneksi internet kamu.'
+          ? (fetchError ?? 'Gagal memuat film. Periksa koneksi internet kamu.')
           : null;
       _loading = false;
     });
@@ -202,7 +216,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                     eyebrow: 'PILIHAN KRITIKUS',
                     data: _topRated,
                   ),
-                  const MovieRecommendations(),
+                  MovieRecommendations(client: _client),
                   MovieRow(
                     title: 'Serial populer',
                     eyebrow: 'WAJIB MARATON',

@@ -1,44 +1,69 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../models/models.dart';
+import '../services/app_config.dart';
 import '../stores/bookmark_store.dart';
 import '../stores/watch_history_store.dart';
 import '../theme/app_theme.dart';
+import '../utils/share_helper.dart';
 import '../widgets/cinema_ui.dart';
 import '../widgets/genre_chip.dart';
 import '../widgets/media_sources.dart';
+import '../widgets/movie_row.dart';
 import '../widgets/player_screen.dart';
 import '../widgets/rating_badge.dart';
 import '../widgets/states.dart';
 import '../widgets/trailer_player.dart';
 
 class SeriesDetailScreen extends StatefulWidget {
-  const SeriesDetailScreen({super.key, required this.id, this.poster});
+  const SeriesDetailScreen({
+    super.key,
+    required this.id,
+    this.poster,
+    this.initialSeason,
+    this.initialEpisode,
+    this.client,
+  });
 
   final String id;
   final String? poster;
+  final int? initialSeason;
+  final int? initialEpisode;
+  final ApiClient? client;
 
   @override
   State<SeriesDetailScreen> createState() => _SeriesDetailScreenState();
 }
 
 class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
-  final _client = ApiClient();
+  late final ApiClient _client = widget.client ?? ApiClient();
   late final SeriesApi _series = SeriesApi(_client);
+  late final CatalogApi _catalog = CatalogApi(_client);
 
   SeriesDetails? _seriesData;
   bool _loading = true;
   String? _error;
-  int _selectedSeason = 1;
-  int _selectedEpisode = 1;
+  late int _selectedSeason;
+  late int _selectedEpisode;
   bool _showStreams = false;
   List<StreamSource> _streams = [];
+  List<Movie> _similar = [];
 
   @override
   void initState() {
     super.initState();
+    final saved = WatchHistoryStore.instance.itemFor(widget.id);
+    _selectedSeason =
+        widget.initialSeason ??
+        (saved != null && saved.season > 0 ? saved.season : 1);
+    _selectedEpisode =
+        widget.initialEpisode ??
+        (saved != null && saved.episode > 0 ? saved.episode : 1);
     _fetch();
   }
 
@@ -48,12 +73,55 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
       final data = await _series.getSeriesDetails(widget.id);
       if (!mounted) return;
       setState(() => _seriesData = data);
-    } catch (_) {
+      unawaited(_fetchSimilar(data.genres));
+    } catch (e) {
       if (!mounted) return;
-      setState(() => _error = 'Gagal memuat detail serial.');
+      setState(
+        () => _error = e is ApiException
+            ? e.message
+            : 'Gagal memuat detail serial.',
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _fetchSimilar(List<String> genres) async {
+    final items = await _catalog.getSimilarByGenres(
+      genres,
+      excludeId: widget.id,
+    );
+    if (mounted && items.isNotEmpty) {
+      setState(() => _similar = items);
+    }
+  }
+
+  (int season, int episode)? _nextEpisodeTarget() {
+    final series = _seriesData;
+    if (series == null || series.seasons.isEmpty) return null;
+    final currentIdx = series.seasons.indexWhere(
+      (s) => s.season == _selectedSeason,
+    );
+    if (currentIdx == -1) return null;
+    final currentSeason = series.seasons[currentIdx];
+    if (_selectedEpisode < currentSeason.totalEpisodes) {
+      return (_selectedSeason, _selectedEpisode + 1);
+    }
+    if (currentIdx + 1 < series.seasons.length) {
+      return (series.seasons[currentIdx + 1].season, 1);
+    }
+    return null;
+  }
+
+  Future<void> _playNextEpisode(int season, int episode) async {
+    if (!mounted) return;
+    setState(() {
+      _selectedSeason = season;
+      _selectedEpisode = episode;
+      _showStreams = false;
+      _streams = [];
+    });
+    await _watch();
   }
 
   String get _heroPoster => widget.poster ?? _seriesData?.posterImg ?? '';
@@ -87,35 +155,85 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     } catch (_) {
       urls = [];
     }
-    _openPlayer(urls);
+    if (mounted) _openPlayer(urls);
   }
 
   void _openPlayer(List<StreamSource> urls) {
+    final series = _seriesData;
     final p2p = urls
         .where((s) => s.provider.toLowerCase().contains('p2p'))
         .toList();
     final target = p2p.isNotEmpty
         ? p2p.first
         : (urls.isNotEmpty ? urls.first : null);
-    final pageUrl = 'https://tv1.nontondrama.vip/${widget.id}';
-    if (target != null) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => PlayerScreen(url: target.url, page: pageUrl),
+    final pageUrl = AppConfig.instance.pageUrlFor(widget.id, isSeries: true);
+    final saved = WatchHistoryStore.instance.itemFor(widget.id);
+    final resumePos =
+        (saved != null &&
+            saved.season == _selectedSeason &&
+            saved.episode == _selectedEpisode)
+        ? saved.positionSeconds
+        : 0;
+    final next = _nextEpisodeTarget();
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PlayerScreen(
+          url: target?.url ?? pageUrl,
+          page: target != null ? pageUrl : null,
+          mediaId: widget.id,
+          title: series?.title,
+          type: 'series',
+          season: _selectedSeason,
+          episode: _selectedEpisode,
+          initialPositionSeconds: resumePos,
+          hasNextEpisode: next != null,
+          onNextEpisode: next != null
+              ? () => _playNextEpisode(next.$1, next.$2)
+              : null,
         ),
-      );
-    } else {
-      Navigator.of(context)
-          .push(MaterialPageRoute(builder: (_) => PlayerScreen(url: pageUrl)));
-    }
+      ),
+    );
   }
 
   void _selectStream(StreamSource stream) {
+    final series = _seriesData;
+    if (series != null) {
+      WatchHistoryStore.instance.addItem(
+        WatchHistoryItem(
+          id: series.id,
+          title: series.title,
+          posterImg: _heroPoster,
+          type: 'series',
+          season: _selectedSeason,
+          episode: _selectedEpisode,
+        ),
+      );
+    }
+    final saved = WatchHistoryStore.instance.itemFor(widget.id);
+    final resumePos =
+        (saved != null &&
+            saved.season == _selectedSeason &&
+            saved.episode == _selectedEpisode)
+        ? saved.positionSeconds
+        : 0;
+    final next = _nextEpisodeTarget();
+
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => PlayerScreen(
           url: stream.url,
-          page: 'https://tv1.nontondrama.vip/${widget.id}',
+          page: AppConfig.instance.pageUrlFor(widget.id, isSeries: true),
+          mediaId: widget.id,
+          title: series?.title,
+          type: 'series',
+          season: _selectedSeason,
+          episode: _selectedEpisode,
+          initialPositionSeconds: resumePos,
+          hasNextEpisode: next != null,
+          onNextEpisode: next != null
+              ? () => _playNextEpisode(next.$1, next.$2)
+              : null,
         ),
       ),
     );
@@ -157,7 +275,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
 
     final series = _seriesData!;
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final heroHeight = screenWidth * 1.06;
+    final heroHeight = math.min(screenWidth * 1.06, 460.0);
     final inList = BookmarkStore.instance.isInList(series.id);
     final currentSeason = series.seasons
         .where((s) => s.season == _selectedSeason)
@@ -213,19 +331,39 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                 Positioned(
                   top: MediaQuery.of(context).padding.top + AppSpacing.sm,
                   right: AppSpacing.lg,
-                  child: _SaveButton(
-                    active: inList,
-                    onTap: () async {
-                      await BookmarkStore.instance.toggle(
-                        BookmarkItem(
-                          id: series.id,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CinemaIconButton(
+                        icon: Icons.share_outlined,
+                        tooltip: 'Bagikan',
+                        onPressed: () => shareTitleInfo(
+                          context,
                           title: series.title,
-                          posterImg: _heroPoster,
                           type: series.type,
+                          extra: series.genres.take(3).join(' · '),
+                          url: AppConfig.instance.pageUrlFor(
+                            series.id,
+                            isSeries: true,
+                          ),
                         ),
-                      );
-                      if (mounted) setState(() {});
-                    },
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      _SaveButton(
+                        active: inList,
+                        onTap: () async {
+                          await BookmarkStore.instance.toggle(
+                            BookmarkItem(
+                              id: series.id,
+                              title: series.title,
+                              posterImg: _heroPoster,
+                              type: series.type,
+                            ),
+                          );
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                    ],
                   ),
                 ),
                 Positioned(
@@ -238,7 +376,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                       Row(
                         children: [
                           TypeBadge(
-                            label: series.type,
+                            label: series.type == 'series' ? 'Serial' : 'Film',
                             color: AppColors.secondarySoft,
                           ),
                           if (series.status.isNotEmpty) ...[
@@ -282,18 +420,37 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                   Row(
                     children: [
                       Expanded(
-                        child: FilledButton.icon(
-                          onPressed: _watch,
-                          icon: const Icon(Icons.play_arrow_rounded, size: 23),
-                          label: Text(
-                            'Tonton S$_selectedSeason E$_selectedEpisode',
-                          ),
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(48, 56),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(AppRadius.lg),
-                            ),
-                          ),
+                        child: ListenableBuilder(
+                          listenable: WatchHistoryStore.instance,
+                          builder: (context, _) {
+                            final saved =
+                                WatchHistoryStore.instance.itemFor(series.id);
+                            final hasResume =
+                                saved != null &&
+                                saved.season == _selectedSeason &&
+                                saved.episode == _selectedEpisode &&
+                                saved.positionSeconds > 5;
+                            return FilledButton.icon(
+                              onPressed: _watch,
+                              icon: const Icon(
+                                Icons.play_arrow_rounded,
+                                size: 23,
+                              ),
+                              label: Text(
+                                hasResume
+                                    ? 'Lanjutkan S$_selectedSeason E$_selectedEpisode (${saved.formattedPosition})'
+                                    : 'Tonton S$_selectedSeason E$_selectedEpisode',
+                              ),
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(48, 56),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.lg,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
@@ -354,62 +511,107 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                   if (currentSeason.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xxl),
                     _section('Episode', eyebrow: 'MUSIM $_selectedSeason'),
-                    Wrap(
-                      spacing: AppSpacing.sm,
-                      runSpacing: AppSpacing.sm,
-                      children: List.generate(
-                        currentSeason.first.totalEpisodes,
-                        (i) {
-                          final ep = i + 1;
-                          final active = ep == _selectedEpisode;
-                          return Semantics(
-                            button: true,
-                            selected: active,
-                            label: 'Episode $ep',
-                            child: Material(
-                              color: active
-                                  ? AppColors.primary
-                                  : AppColors.surfaceLight,
-                              borderRadius: BorderRadius.circular(AppRadius.md),
-                              clipBehavior: Clip.antiAlias,
-                              child: InkWell(
-                                onTap: () {
-                                  setState(() {
-                                    _selectedEpisode = ep;
-                                    _showStreams = false;
-                                  });
-                                },
-                                child: Container(
-                                  width: 48,
-                                  height: 48,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadius.md,
-                                    ),
-                                    border: Border.all(
-                                      color: active
-                                          ? AppColors.primarySoft.withValues(
-                                              alpha: 0.3,
-                                            )
-                                          : AppColors.border,
-                                    ),
+                    ListenableBuilder(
+                      listenable: WatchHistoryStore.instance,
+                      builder: (context, _) {
+                        final historyItem =
+                            WatchHistoryStore.instance.itemFor(series.id);
+                        return Wrap(
+                          spacing: AppSpacing.sm,
+                          runSpacing: AppSpacing.sm,
+                          children: List.generate(
+                            currentSeason.first.totalEpisodes,
+                            (i) {
+                              final ep = i + 1;
+                              final active = ep == _selectedEpisode;
+                              final watched =
+                                  historyItem?.hasWatchedEpisode(
+                                    _selectedSeason,
+                                    ep,
+                                  ) ??
+                                  false;
+                              return Semantics(
+                                button: true,
+                                container: true,
+                                excludeSemantics: true,
+                                selected: active,
+                                label: watched
+                                    ? 'Episode $ep (sudah ditonton)'
+                                    : 'Episode $ep',
+                                child: Material(
+                                  color: active
+                                      ? AppColors.primary
+                                      : (watched
+                                            ? AppColors.primary.withValues(
+                                                alpha: 0.14,
+                                              )
+                                            : AppColors.surfaceLight),
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.md,
                                   ),
-                                  child: Text(
-                                    '$ep',
-                                    style: AppType.body.copyWith(
-                                      color: active
-                                          ? AppColors.text
-                                          : AppColors.textSecondary,
-                                      fontWeight: FontWeight.w700,
+                                  clipBehavior: Clip.antiAlias,
+                                  child: InkWell(
+                                    onTap: () {
+                                      setState(() {
+                                        _selectedEpisode = ep;
+                                        _showStreams = false;
+                                      });
+                                    },
+                                    child: Container(
+                                      width: 48,
+                                      height: 48,
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadius.md,
+                                        ),
+                                        border: Border.all(
+                                          color: active
+                                              ? AppColors.primarySoft.withValues(
+                                                  alpha: 0.3,
+                                                )
+                                              : (watched
+                                                    ? AppColors.primarySoft
+                                                          .withValues(
+                                                            alpha: 0.42,
+                                                          )
+                                                    : AppColors.border),
+                                        ),
+                                      ),
+                                      child: Stack(
+                                        alignment: Alignment.center,
+                                        children: [
+                                          Text(
+                                            '$ep',
+                                            style: AppType.body.copyWith(
+                                              color: active
+                                                  ? AppColors.text
+                                                  : (watched
+                                                        ? AppColors.primarySoft
+                                                        : AppColors
+                                                              .textSecondary),
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          if (watched && !active)
+                                            const Positioned(
+                                              top: 4,
+                                              right: 4,
+                                              child: Icon(
+                                                Icons.check_circle_rounded,
+                                                size: 11,
+                                                color: AppColors.primarySoft,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
+                              );
+                            },
+                          ),
+                        );
+                      },
                     ),
                   ],
                   if (_showStreams && _streams.isNotEmpty) ...[
@@ -454,6 +656,14 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                       ],
                     ),
                   ],
+                  if (_similar.isNotEmpty)
+                    MovieRow(
+                      title: 'Tontonan serupa',
+                      eyebrow: 'REKOMENDASI',
+                      data: _similar,
+                      topGap: AppSpacing.xxxl,
+                      horizontalPadding: 0,
+                    ),
                 ],
               ),
             ),

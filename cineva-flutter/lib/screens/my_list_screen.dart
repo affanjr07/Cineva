@@ -1,10 +1,12 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../api/api_client.dart';
 import '../screens/auth/auth_validators.dart';
 import '../screens/auth/reset_password_screen.dart';
 import '../screens/movie_detail_screen.dart';
 import '../screens/series_detail_screen.dart';
+import '../services/app_config.dart';
 import '../services/auth_service.dart';
 import '../stores/bookmark_store.dart';
 import '../stores/watch_history_store.dart';
@@ -90,10 +92,24 @@ class _MyListScreenState extends State<MyListScreen> {
     }
   }
 
-  void _openTitle(String id, String type, String poster) {
+  void _openTitle(
+    String id,
+    String type,
+    String poster, {
+    int? season,
+    int? episode,
+  }) {
     if (type == 'series') {
-      Navigator.of(context)
-          .push(cinevaPageRoute(SeriesDetailScreen(id: id, poster: poster)));
+      Navigator.of(context).push(
+        cinevaPageRoute(
+          SeriesDetailScreen(
+            id: id,
+            poster: poster,
+            initialSeason: season,
+            initialEpisode: episode,
+          ),
+        ),
+      );
     } else {
       Navigator.of(context)
           .push(cinevaPageRoute(MovieDetailScreen(id: id, poster: poster)));
@@ -260,7 +276,13 @@ class _MyListScreenState extends State<MyListScreen> {
                 item: item,
                 index: index,
                 timeAgo: _formatTimeAgo(item.watchedAt),
-                onOpen: () => _openTitle(item.id, item.type, item.posterImg),
+                onOpen: () => _openTitle(
+                  item.id,
+                  item.type,
+                  item.posterImg,
+                  season: item.season > 0 ? item.season : null,
+                  episode: item.episode > 0 ? item.episode : null,
+                ),
                 onRemove: () async {
                   await WatchHistoryStore.instance.removeItem(item.id);
                   if (mounted) setState(() {});
@@ -370,6 +392,138 @@ class _MyListScreenState extends State<MyListScreen> {
     nameCtrl.dispose();
   }
 
+  Future<void> _editServerUrl() async {
+    final urlCtrl = TextEditingController(
+      text: AppConfig.instance.resolvedApiUrl,
+    );
+    final dialogKey = GlobalKey<FormState>();
+    String? dialogError;
+    var saving = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              backgroundColor: AppColors.surface,
+              title: const Text('Alamat Server API', style: AppType.h3),
+              content: Form(
+                key: dialogKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Ubah jika menjalankan server di komputer/host lain pada jaringan yang sama (contoh: http://192.168.1.10:8080).',
+                      style: AppType.bodySmall.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TextFormField(
+                      controller: urlCtrl,
+                      keyboardType: TextInputType.url,
+                      style: AppType.body.copyWith(color: AppColors.text),
+                      decoration: const InputDecoration(
+                        hintText: 'http://192.168.1.10:8080',
+                      ),
+                      validator: (v) {
+                        final raw = (v ?? '').trim();
+                        if (raw.isEmpty) return null;
+                        final uri = Uri.tryParse(raw);
+                        if (uri == null ||
+                            !uri.hasScheme ||
+                            (!uri.isScheme('http') && !uri.isScheme('https'))) {
+                          return 'Gunakan URL diawali http:// atau https://';
+                        }
+                        return null;
+                      },
+                    ),
+                    if (dialogError != null) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        dialogError!,
+                        style: AppType.bodySmall.copyWith(
+                          color: AppColors.error,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          setDialogState(() => saving = true);
+                          await AppConfig.instance.setCustomApiUrl(null);
+                          await ConfigApi(ApiClient()).syncRemoteConfig();
+                          if (dialogContext.mounted) {
+                            Navigator.of(dialogContext).pop();
+                          }
+                          if (mounted) {
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Alamat server dikembalikan ke bawaan.',
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                  child: const Text(
+                    'Reset',
+                    style: TextStyle(color: AppColors.textSecondary),
+                  ),
+                ),
+                TextButton(
+                  onPressed: saving
+                      ? null
+                      : () => Navigator.of(dialogContext).pop(),
+                  child: const Text(
+                    'Batal',
+                    style: TextStyle(color: AppColors.textMuted),
+                  ),
+                ),
+                FilledButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          if (!(dialogKey.currentState?.validate() ?? false)) {
+                            return;
+                          }
+                          setDialogState(() {
+                            saving = true;
+                            dialogError = null;
+                          });
+                          await AppConfig.instance.setCustomApiUrl(urlCtrl.text);
+                          await ConfigApi(ApiClient()).syncRemoteConfig();
+                          if (dialogContext.mounted) {
+                            Navigator.of(dialogContext).pop();
+                          }
+                          if (mounted) {
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Server API disimpan: ${AppConfig.instance.resolvedApiUrl}',
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                  child: Text(saving ? 'Menyimpan...' : 'Simpan'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    urlCtrl.dispose();
+  }
+
   Future<void> _showAccountSheet() async {
     final auth = AuthService.instance;
     await auth.refreshProfile();
@@ -461,6 +615,65 @@ class _MyListScreenState extends State<MyListScreen> {
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              ListenableBuilder(
+                listenable: AppConfig.instance,
+                builder: (context, _) {
+                  return InkWell(
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      _editServerUrl();
+                    },
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    child: Container(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceLight,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.dns_outlined,
+                            color: AppColors.primarySoft,
+                            size: 18,
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Server API',
+                                  style: AppType.caption.copyWith(
+                                    color: AppColors.textMuted,
+                                    fontSize: 9.5,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  AppConfig.instance.resolvedApiUrl,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppType.bodySmall.copyWith(
+                                    color: AppColors.text,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            color: AppColors.textMuted,
+                            size: 19,
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
               ),
               const SizedBox(height: AppSpacing.lg),
               Row(

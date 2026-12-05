@@ -1,35 +1,49 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../models/models.dart';
+import '../services/app_config.dart';
 import '../stores/bookmark_store.dart';
 import '../stores/watch_history_store.dart';
 import '../theme/app_theme.dart';
+import '../utils/share_helper.dart';
 import '../widgets/cinema_ui.dart';
 import '../widgets/genre_chip.dart';
 import '../widgets/media_sources.dart';
+import '../widgets/movie_row.dart';
 import '../widgets/player_screen.dart';
 import '../widgets/rating_badge.dart';
 import '../widgets/states.dart';
 import '../widgets/trailer_player.dart';
 
 class MovieDetailScreen extends StatefulWidget {
-  const MovieDetailScreen({super.key, required this.id, this.poster});
+  const MovieDetailScreen({
+    super.key,
+    required this.id,
+    this.poster,
+    this.client,
+  });
 
   final String id;
   final String? poster;
+  final ApiClient? client;
 
   @override
   State<MovieDetailScreen> createState() => _MovieDetailScreenState();
 }
 
 class _MovieDetailScreenState extends State<MovieDetailScreen> {
-  final _client = ApiClient();
+  late final ApiClient _client = widget.client ?? ApiClient();
   late final MoviesApi _movies = MoviesApi(_client);
+  late final CatalogApi _catalog = CatalogApi(_client);
 
   MovieDetails? _movie;
   List<StreamSource> _streams = [];
+  List<Movie> _similar = [];
   bool _loading = true;
   String? _error;
 
@@ -44,18 +58,34 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       setState(() => _error = null);
       final results = await Future.wait([
         _movies.getMovieDetails(widget.id),
-        _movies.getMovieStreams(widget.id),
+        _movies.getMovieStreams(widget.id).catchError((_) => <StreamSource>[]),
       ]);
       if (!mounted) return;
+      final movie = results[0] as MovieDetails;
       setState(() {
-        _movie = results[0] as MovieDetails;
+        _movie = movie;
         _streams = results[1] as List<StreamSource>;
       });
-    } catch (_) {
+      unawaited(_fetchSimilar(movie.genres));
+    } catch (e) {
       if (!mounted) return;
-      setState(() => _error = 'Gagal memuat detail film.');
+      setState(
+        () => _error = e is ApiException
+            ? e.message
+            : 'Gagal memuat detail film.',
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _fetchSimilar(List<String> genres) async {
+    final items = await _catalog.getSimilarByGenres(
+      genres,
+      excludeId: widget.id,
+    );
+    if (mounted && items.isNotEmpty) {
+      setState(() => _similar = items);
     }
   }
 
@@ -89,31 +119,35 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     String id, {
     required bool isSeries,
   }) {
+    final movie = _movie;
     final p2p = urls
         .where((s) => s.provider.toLowerCase().contains('p2p'))
         .toList();
     final target = p2p.isNotEmpty
         ? p2p.first
         : (urls.isNotEmpty ? urls.first : null);
-    final host = isSeries
-        ? 'https://tv1.nontondrama.vip'
-        : 'https://tv13.lk21official.cc';
-    final pageUrl = '$host/$id';
-    if (target != null) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => PlayerScreen(url: target.url, page: pageUrl),
+    final pageUrl = AppConfig.instance.pageUrlFor(id, isSeries: isSeries);
+    final savedPos = WatchHistoryStore.instance.itemFor(id)?.positionSeconds ?? 0;
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PlayerScreen(
+          url: target?.url ?? pageUrl,
+          page: target != null ? pageUrl : null,
+          mediaId: id,
+          title: movie?.title,
+          type: isSeries ? 'series' : 'movie',
+          initialPositionSeconds: savedPos,
         ),
-      );
-    } else {
-      Navigator.of(context)
-          .push(MaterialPageRoute(builder: (_) => PlayerScreen(url: pageUrl)));
-    }
+      ),
+    );
   }
 
   void _selectStream(StreamSource stream) {
     final movie = _movie;
     if (movie == null) return;
+    final savedPos =
+        WatchHistoryStore.instance.itemFor(movie.id)?.positionSeconds ?? 0;
     WatchHistoryStore.instance.addItem(
       WatchHistoryItem(
         id: movie.id,
@@ -126,7 +160,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       MaterialPageRoute(
         builder: (_) => PlayerScreen(
           url: stream.url,
-          page: 'https://tv13.lk21official.cc/${movie.id}',
+          page: AppConfig.instance.pageUrlFor(movie.id, isSeries: false),
+          mediaId: movie.id,
+          title: movie.title,
+          type: 'movie',
+          initialPositionSeconds: savedPos,
         ),
       ),
     );
@@ -164,7 +202,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
     final movie = _movie!;
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final heroHeight = screenWidth * 1.06;
+    final heroHeight = math.min(screenWidth * 1.06, 460.0);
     final inList = BookmarkStore.instance.isInList(movie.id);
 
     return Scaffold(
@@ -217,19 +255,39 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 Positioned(
                   top: MediaQuery.of(context).padding.top + AppSpacing.sm,
                   right: AppSpacing.lg,
-                  child: _SaveButton(
-                    active: inList,
-                    onTap: () async {
-                      await BookmarkStore.instance.toggle(
-                        BookmarkItem(
-                          id: movie.id,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CinemaIconButton(
+                        icon: Icons.share_outlined,
+                        tooltip: 'Bagikan',
+                        onPressed: () => shareTitleInfo(
+                          context,
                           title: movie.title,
-                          posterImg: _heroPoster,
                           type: movie.type,
+                          extra: movie.genres.take(3).join(' · '),
+                          url: AppConfig.instance.pageUrlFor(
+                            movie.id,
+                            isSeries: movie.type == 'series',
+                          ),
                         ),
-                      );
-                      if (mounted) setState(() {});
-                    },
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      _SaveButton(
+                        active: inList,
+                        onTap: () async {
+                          await BookmarkStore.instance.toggle(
+                            BookmarkItem(
+                              id: movie.id,
+                              title: movie.title,
+                              posterImg: _heroPoster,
+                              type: movie.type,
+                            ),
+                          );
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                    ],
                   ),
                 ),
                 Positioned(
@@ -241,7 +299,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                     children: [
                       Row(
                         children: [
-                          TypeBadge(label: movie.type),
+                          TypeBadge(
+                            label: movie.type == 'series' ? 'Serial' : 'Film',
+                          ),
                           if (movie.quality.isNotEmpty) ...[
                             const SizedBox(width: AppSpacing.sm),
                             TypeBadge(
@@ -283,16 +343,34 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                   Row(
                     children: [
                       Expanded(
-                        child: FilledButton.icon(
-                          onPressed: _watch,
-                          icon: const Icon(Icons.play_arrow_rounded, size: 23),
-                          label: const Text('Putar sekarang'),
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(48, 56),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(AppRadius.lg),
-                            ),
-                          ),
+                        child: ListenableBuilder(
+                          listenable: WatchHistoryStore.instance,
+                          builder: (context, _) {
+                            final saved =
+                                WatchHistoryStore.instance.itemFor(movie.id);
+                            final hasResume =
+                                saved != null && saved.positionSeconds > 5;
+                            return FilledButton.icon(
+                              onPressed: _watch,
+                              icon: const Icon(
+                                Icons.play_arrow_rounded,
+                                size: 23,
+                              ),
+                              label: Text(
+                                hasResume
+                                    ? 'Lanjutkan (${saved.formattedPosition})'
+                                    : 'Putar sekarang',
+                              ),
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(48, 56),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.lg,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
@@ -364,6 +442,14 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                       ],
                     ),
                   ],
+                  if (_similar.isNotEmpty)
+                    MovieRow(
+                      title: 'Tontonan serupa',
+                      eyebrow: 'REKOMENDASI',
+                      data: _similar,
+                      topGap: AppSpacing.xxxl,
+                      horizontalPadding: 0,
+                    ),
                 ],
               ),
             ),

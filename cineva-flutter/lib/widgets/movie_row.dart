@@ -14,12 +14,14 @@ class MovieRow extends StatefulWidget {
     required this.data,
     this.topGap = AppSpacing.section,
     this.eyebrow,
+    this.horizontalPadding = AppSpacing.lg,
   });
 
   final String title;
   final List<Movie> data;
   final double topGap;
   final String? eyebrow;
+  final double horizontalPadding;
 
   @override
   State<MovieRow> createState() => _MovieRowState();
@@ -42,6 +44,7 @@ class _MovieRowState extends State<MovieRow> {
           CinematicSectionHeader(
             title: widget.title,
             eyebrow: widget.eyebrow,
+            padding: EdgeInsets.symmetric(horizontal: widget.horizontalPadding),
             trailing: widget.data.length > 1
                 ? Text('${widget.data.length} JUDUL', style: AppType.caption)
                 : null,
@@ -51,9 +54,9 @@ class _MovieRowState extends State<MovieRow> {
             height: 236,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.only(
-                left: AppSpacing.lg,
-                right: AppSpacing.md,
+              padding: EdgeInsets.only(
+                left: widget.horizontalPadding,
+                right: widget.horizontalPadding > 0 ? AppSpacing.md : 0,
               ),
               children: [
                 ...visible.map((m) => MovieCard(movie: m)),

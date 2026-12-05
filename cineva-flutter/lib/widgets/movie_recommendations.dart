@@ -16,7 +16,11 @@ List<Movie>? _cachedRecommendations;
 Future<List<Movie>>? _cachePromise;
 
 class MovieRecommendations extends StatefulWidget {
-  const MovieRecommendations({super.key, this.topGap = AppSpacing.section});
+  const MovieRecommendations({
+    super.key,
+    this.topGap = AppSpacing.section,
+    this.client,
+  });
 
   static void clearCache() {
     _cachedRecommendations = null;
@@ -24,13 +28,14 @@ class MovieRecommendations extends StatefulWidget {
   }
 
   final double topGap;
+  final ApiClient? client;
 
   @override
   State<MovieRecommendations> createState() => _MovieRecommendationsState();
 }
 
 class _MovieRecommendationsState extends State<MovieRecommendations> {
-  final _client = ApiClient();
+  late final ApiClient _client = widget.client ?? ApiClient();
   late final SearchApi _search = SearchApi(_client);
   late final MoviesApi _moviesApi = MoviesApi(_client);
 
@@ -71,29 +76,35 @@ class _MovieRecommendationsState extends State<MovieRecommendations> {
 
     final titles = await GroqClient.getRecommendedMovieTitles(
       context.isEmpty ? 'pengguna baru, belum ada riwayat' : context,
+      client: _client,
+    );
+
+    final resultsPerTitle = await Future.wait(
+      titles.map(
+        (title) => _search
+            .search(title)
+            .catchError((_) => const <SearchResult>[]),
+      ),
     );
 
     final found = <Movie>[];
-    for (final title in titles) {
+    for (final results in resultsPerTitle) {
       if (found.length >= 10) break;
-      try {
-        final results = await _search.search(title);
-        if (results.isNotEmpty) {
-          final r = results.first;
-          found.add(
-            Movie(
-              id: r.id,
-              title: r.title,
-              type: r.type,
-              posterImg: r.posterImg,
-              rating: '',
-              url: r.url,
-              qualityResolution: '',
-              genres: r.genres,
-            ),
-          );
-        }
-      } catch (_) {}
+      if (results.isNotEmpty) {
+        final r = results.first;
+        found.add(
+          Movie(
+            id: r.id,
+            title: r.title,
+            type: r.type,
+            posterImg: r.posterImg,
+            rating: '',
+            url: r.url,
+            qualityResolution: '',
+            genres: r.genres,
+          ),
+        );
+      }
     }
 
     final seen = <String>{};

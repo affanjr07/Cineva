@@ -1,41 +1,188 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/models.dart';
+import '../services/app_config.dart';
+
+class ApiException implements Exception {
+  final String message;
+  final int? statusCode;
+  final Object? cause;
+
+  const ApiException(this.message, {this.statusCode, this.cause});
+
+  @override
+  String toString() => message;
+}
 
 class ApiClient {
-  ApiClient({String? baseUrl}) : baseUrl = baseUrl ?? _defaultBaseUrl();
+  ApiClient({String? baseUrl, this.httpClient})
+    : _explicitBaseUrl = baseUrl;
 
-  final String baseUrl;
+  final String? _explicitBaseUrl;
+  final http.Client? httpClient;
+
   static const _timeout = Duration(seconds: 15);
 
-  static String _defaultBaseUrl() {
-    const fromEnv = String.fromEnvironment('API_URL');
-    if (fromEnv.isNotEmpty) return fromEnv;
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:8080';
+  String get baseUrl {
+    final explicit = _explicitBaseUrl?.trim();
+    if (explicit != null && explicit.isNotEmpty) {
+      return explicit.replaceAll(RegExp(r'/+$'), '');
     }
-    return 'http://localhost:8080';
+    return AppConfig.instance.resolvedApiUrl;
+  }
+
+  Future<dynamic> getJson(
+    String path, {
+    Map<String, String>? queryParameters,
+    Duration? timeout,
+  }) async {
+    final uri = Uri.parse(
+      '$baseUrl$path',
+    ).replace(queryParameters: queryParameters);
+    final client = httpClient ?? http.Client();
+    final ownsClient = httpClient == null;
+    try {
+      final res = await client
+          .get(uri, headers: {'Content-Type': 'application/json'})
+          .timeout(timeout ?? _timeout);
+      return _decodeResponse(path, res);
+    } on ApiException {
+      rethrow;
+    } on TimeoutException catch (e) {
+      debugPrint('API Timeout GET $path: $e');
+      throw ApiException(
+        'Koneksi ke server melebihi batas waktu. Coba lagi.',
+        cause: e,
+      );
+    } on SocketException catch (e) {
+      debugPrint('API Network GET $path: $e');
+      throw ApiException(
+        'Tidak dapat terhubung ke server ($baseUrl). Periksa koneksi atau alamat server.',
+        cause: e,
+      );
+    } on http.ClientException catch (e) {
+      debugPrint('API Client GET $path: $e');
+      throw ApiException(
+        'Gagal menghubungi server ($baseUrl). Periksa jaringan kamu.',
+        cause: e,
+      );
+    } catch (e) {
+      debugPrint('API Error GET $path: $e');
+      throw ApiException('Terjadi kesalahan saat memuat data.', cause: e);
+    } finally {
+      if (ownsClient) client.close();
+    }
+  }
+
+  Future<dynamic> postJson(
+    String path, {
+    Object? body,
+    Duration? timeout,
+  }) async {
+    final uri = Uri.parse('$baseUrl$path');
+    final client = httpClient ?? http.Client();
+    final ownsClient = httpClient == null;
+    try {
+      final res = await client
+          .post(
+            uri,
+            headers: {'Content-Type': 'application/json; charset=utf-8'},
+            body: body == null ? null : jsonEncode(body),
+          )
+          .timeout(timeout ?? const Duration(seconds: 45));
+      return _decodeResponse(path, res);
+    } on ApiException {
+      rethrow;
+    } on TimeoutException catch (e) {
+      debugPrint('API Timeout POST $path: $e');
+      throw ApiException(
+        'Permintaan ke server melebihi batas waktu. Coba lagi.',
+        cause: e,
+      );
+    } on SocketException catch (e) {
+      debugPrint('API Network POST $path: $e');
+      throw ApiException(
+        'Tidak dapat terhubung ke server ($baseUrl).',
+        cause: e,
+      );
+    } on http.ClientException catch (e) {
+      debugPrint('API Client POST $path: $e');
+      throw ApiException(
+        'Gagal menghubungi server ($baseUrl).',
+        cause: e,
+      );
+    } catch (e) {
+      debugPrint('API Error POST $path: $e');
+      throw ApiException('Terjadi kesalahan saat mengirim data.', cause: e);
+    } finally {
+      if (ownsClient) client.close();
+    }
+  }
+
+  dynamic _decodeResponse(String path, http.Response res) {
+    final raw = utf8.decode(res.bodyBytes).trim();
+    dynamic decoded;
+    if (raw.isNotEmpty) {
+      try {
+        decoded = jsonDecode(raw);
+      } catch (e) {
+        if (res.statusCode >= 400) {
+          throw ApiException(
+            'Server mengembalikan error (${res.statusCode}).',
+            statusCode: res.statusCode,
+            cause: e,
+          );
+        }
+        throw ApiException(
+          'Respons server tidak valid untuk $path.',
+          statusCode: res.statusCode,
+          cause: e,
+        );
+      }
+    }
+
+    if (res.statusCode >= 400) {
+      String? serverMsg;
+      if (decoded is Map<String, dynamic>) {
+        serverMsg = (decoded['error'] ?? decoded['message']) as String?;
+      }
+      throw ApiException(
+        serverMsg?.trim().isNotEmpty == true
+            ? serverMsg!.trim()
+            : 'Server mengembalikan error (${res.statusCode}).',
+        statusCode: res.statusCode,
+      );
+    }
+
+    return decoded;
   }
 
   Future<dynamic> _get(
     String path, {
     Map<String, String>? queryParameters,
-  }) async {
-    final uri = Uri.parse('$baseUrl$path')
-        .replace(queryParameters: queryParameters);
+  }) => getJson(path, queryParameters: queryParameters);
+}
+
+class ConfigApi {
+  ConfigApi(this._client);
+
+  final ApiClient _client;
+
+  Future<void> syncRemoteConfig() async {
     try {
-      final res = await http
-          .get(uri, headers: {'Content-Type': 'application/json'})
-          .timeout(_timeout);
-      final body = res.body.isEmpty ? 'null' : res.body;
-      return jsonDecode(body);
-    } catch (e) {
-      debugPrint('API Error GET $path: $e');
-      return null;
-    }
+      final data = await _client.getJson(
+        '/config',
+        timeout: const Duration(seconds: 6),
+      );
+      if (data is Map<String, dynamic>) {
+        await AppConfig.instance.applyRemoteConfig(data);
+      }
+    } catch (_) {}
   }
 }
 
@@ -78,7 +225,9 @@ class MoviesApi {
 
   Future<MovieDetails> getMovieDetails(String id) async {
     final data = await _client._get('/movies/$id');
-    if (data is! Map<String, dynamic>) return _emptyDetails();
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException('Detail film tidak tersedia.');
+    }
     return MovieDetails.fromJson(data);
   }
 
@@ -91,23 +240,6 @@ class MoviesApi {
     final data = await _client._get('/movies/$id/download');
     return _downloadList(data);
   }
-
-  MovieDetails _emptyDetails() => const MovieDetails(
-    id: '',
-    title: '',
-    type: 'movie',
-    posterImg: '',
-    rating: '',
-    quality: '',
-    releaseDate: '',
-    synopsis: '',
-    duration: '',
-    trailerUrl: '',
-    directors: [],
-    countries: [],
-    casts: [],
-    genres: [],
-  );
 }
 
 class SeriesApi {
@@ -149,7 +281,9 @@ class SeriesApi {
 
   Future<SeriesDetails> getSeriesDetails(String id) async {
     final data = await _client._get('/series/$id');
-    if (data is! Map<String, dynamic>) return _emptyDetails();
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException('Detail serial tidak tersedia.');
+    }
     return SeriesDetails.fromJson(data);
   }
 
@@ -176,24 +310,6 @@ class SeriesApi {
     );
     return _downloadList(data);
   }
-
-  SeriesDetails _emptyDetails() => const SeriesDetails(
-    id: '',
-    title: '',
-    type: 'series',
-    posterImg: '',
-    rating: '',
-    status: '',
-    releaseDate: '',
-    synopsis: '',
-    duration: '',
-    trailerUrl: '',
-    directors: [],
-    countries: [],
-    casts: [],
-    genres: [],
-    seasons: [],
-  );
 }
 
 class SearchApi {
@@ -262,6 +378,25 @@ class CatalogApi {
       queryParameters: {'page': '$page'},
     );
     return _movieList(data);
+  }
+
+  Future<List<Movie>> getSimilarByGenres(
+    List<String> genres, {
+    required String excludeId,
+    int limit = 10,
+  }) async {
+    if (genres.isEmpty) return const [];
+    final param = genres.first.trim().toLowerCase().replaceAll(' ', '-');
+    if (param.isEmpty) return const [];
+    try {
+      final list = await getMoviesByGenre(param);
+      return list
+          .where((m) => m.id.isNotEmpty && m.id != excludeId)
+          .take(limit)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
   }
 }
 

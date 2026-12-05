@@ -1,14 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:video_player/video_player.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../services/app_config.dart';
+import '../stores/watch_history_store.dart';
 import '../theme/app_theme.dart';
 import 'cinema_ui.dart';
 
-const _lk21Referer = 'https://tv13.lk21official.cc/';
-const _ndReferer = 'https://tv1.nontondrama.vip/';
-
 const _verifySrc =
     'https://videonode.de/iframe3/turbovip/vILA3I5ZutC77TsDN9uYbA';
+const _desktopUa =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+    '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
 const _adBlockJs = r'''
 (function () {
@@ -20,19 +26,22 @@ const _adBlockJs = r'''
         var e = list[i];
         try { e.remove ? e.remove() : (e.style.display = 'none'); } catch (e2) {}
       }
-      var txt = /(iklan|advertisement|advertis|sponsor|share|bagikan)/i;
-      var a = document.querySelectorAll('a');
-      for (var j = 0; j < a.length; j++) {
-        var el = a[j];
-        var href = (el.href || '').toLowerCase();
-        if (/doubleclick\.net|googlesyndication|popads|adsterra|propellerads|adf\.ly|bit\.ly|shrink|redirect/i.test(href)) {
+    } catch (e) {}
+    try {
+      var links = document.querySelectorAll('a[target="_blank"], a[href*="pop"], a[href*="ad"], a[onclick*="window.open"]');
+      for (var j = 0; j < links.length; j++) {
+        var el = links[j];
+        if (!el.dataset.adBlocked) {
+          el.dataset.adBlocked = '1';
           try { el.setAttribute('href', 'javascript:void(0)'); el.addEventListener('click', function(ev){ ev.preventDefault(); ev.stopPropagation(); }, true); } catch (e3) {}
         }
       }
     } catch (e) {}
   }
   try {
-    if (window.open) { window.open = function () { return null; }; }
+    window.open = function () { return null; };
+    window.alert = function () {};
+    window.confirm = function () { return false; };
   } catch (e) {}
   try {
     document.addEventListener('click', function (ev) {
@@ -67,11 +76,17 @@ const _playerCss = r'''
   st.textContent = css;
   (document.head || document.documentElement).appendChild(st);
 
-  function sendSrc(u) {
-    if (!u) return;
+  function postMsg(msg) {
     try {
-      if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage('SRC::' + u);
+      if (window.CinevaPlayer && window.CinevaPlayer.postMessage) {
+        window.CinevaPlayer.postMessage(msg);
+      }
     } catch (e) {}
+  }
+  function sendSrc(u) {
+    if (!u || typeof u !== 'string') return;
+    if (/^blob:/i.test(u)) return;
+    postMsg('SRC::' + u);
   }
   try {
     var _origFetch = window.fetch;
@@ -94,6 +109,9 @@ const _playerCss = r'''
       if (v) {
         var cs = v.currentSrc || v.src || '';
         if (cs && /\.(m3u8|mp4)([?#].*)?$/i.test(cs)) sendSrc(cs);
+        if (isFinite(v.currentTime) && isFinite(v.duration) && v.duration > 0) {
+          postMsg('TIME::' + Math.floor(v.currentTime) + '::' + Math.floor(v.duration));
+        }
       }
     } catch (e) {}
   }, 2000);
@@ -137,37 +155,244 @@ true;
 ''';
 
 class PlayerScreen extends StatefulWidget {
-  const PlayerScreen({super.key, this.url, this.page});
+  const PlayerScreen({
+    super.key,
+    this.url,
+    this.page,
+    this.mediaId,
+    this.title,
+    this.type = 'movie',
+    this.season = 0,
+    this.episode = 0,
+    this.initialPositionSeconds = 0,
+    this.hasNextEpisode = false,
+    this.onNextEpisode,
+  });
 
   final String? url;
   final String? page;
+  final String? mediaId;
+  final String? title;
+  final String type;
+  final int season;
+  final int episode;
+  final int initialPositionSeconds;
+  final bool hasNextEpisode;
+  final VoidCallback? onNextEpisode;
+
+  static bool isDirectVideoStream(String rawUrl) {
+    final trimmed = rawUrl.trim().toLowerCase();
+    if (trimmed.isEmpty || trimmed.startsWith('blob:')) return false;
+    return RegExp(
+      r'\.(m3u8|mp4|mkv|webm)([?#].*)?$',
+      caseSensitive: false,
+    ).hasMatch(trimmed);
+  }
 
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
 }
 
 class _PlayerScreenState extends State<PlayerScreen> {
-  late final WebViewController _controller;
+  WebViewController? _webController;
+  VideoPlayerController? _nativeController;
+
   bool _loading = true;
   bool _wentToStream = false;
+  bool _usingNative = false;
+  bool _nativeFailed = false;
+  bool _showControls = true;
+  bool _landscape = false;
+  double _speed = 1.0;
 
   String? _current;
+  String? _detectedStreamUrl;
+  String? _resumeBanner;
+  int _lastPositionSeconds = 0;
+  int _lastDurationSeconds = 0;
+  Timer? _hideControlsTimer;
+  Timer? _progressTimer;
+
+  static const _speeds = [0.75, 1.0, 1.25, 1.5, 2.0];
 
   @override
   void initState() {
     super.initState();
     final url = (widget.url ?? '').trim();
     final page = (widget.page ?? '').trim();
-    _current = (page.isNotEmpty && url.isNotEmpty && page != url)
-        ? page
-        : (url.isNotEmpty
-              ? url
-              : page.isEmpty
-              ? _verifySrc
-              : page);
+    _lastPositionSeconds = widget.initialPositionSeconds;
 
+    if (PlayerScreen.isDirectVideoStream(url)) {
+      _startNativePlayer(url);
+    } else {
+      _current = (page.isNotEmpty && url.isNotEmpty && page != url)
+          ? page
+          : (url.isNotEmpty
+                ? url
+                : page.isEmpty
+                ? _verifySrc
+                : page);
+      _initWebView(_current!);
+    }
+
+    _progressTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      _saveProgress(syncRemote: false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _hideControlsTimer?.cancel();
+    _progressTimer?.cancel();
+    _saveProgress(syncRemote: true);
+    _nativeController?.removeListener(_onNativeTick);
+    _nativeController?.dispose();
+    _restoreOrientation();
+    super.dispose();
+  }
+
+  Future<void> _restoreOrientation() async {
+    try {
+      await SystemChrome.setPreferredOrientations(const [
+        DeviceOrientation.portraitUp,
+        DeviceOrientation.portraitDown,
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    } catch (_) {}
+  }
+
+  Future<void> _toggleOrientation() async {
+    final nextLandscape = !_landscape;
+    setState(() => _landscape = nextLandscape);
+    try {
+      if (nextLandscape) {
+        await SystemChrome.setPreferredOrientations(const [
+          DeviceOrientation.landscapeLeft,
+          DeviceOrientation.landscapeRight,
+        ]);
+        await SystemChrome.setEnabledSystemUIMode(
+          SystemUiMode.immersiveSticky,
+        );
+      } else {
+        await _restoreOrientation();
+      }
+    } catch (_) {}
+    _scheduleHideControls();
+  }
+
+  Future<void> _startNativePlayer(String streamUrl) async {
+    _nativeController?.removeListener(_onNativeTick);
+    await _nativeController?.dispose();
+
+    setState(() {
+      _loading = true;
+      _usingNative = true;
+      _nativeFailed = false;
+      _detectedStreamUrl = streamUrl;
+    });
+
+    final referer = AppConfig.instance.refererForUrl(
+      (widget.page ?? '').isNotEmpty ? widget.page! : streamUrl,
+    );
+
+    final controller = VideoPlayerController.networkUrl(
+      Uri.parse(streamUrl),
+      httpHeaders: {'Referer': referer, 'User-Agent': _desktopUa},
+    );
+    _nativeController = controller;
+    controller.addListener(_onNativeTick);
+
+    try {
+      await controller.initialize();
+      if (!mounted) return;
+      final durationSec = controller.value.duration.inSeconds;
+      if (widget.initialPositionSeconds > 5 &&
+          (durationSec == 0 || widget.initialPositionSeconds < durationSec - 10)) {
+        await controller.seekTo(
+          Duration(seconds: widget.initialPositionSeconds),
+        );
+        _resumeBanner =
+            'Dilanjutkan dari ${WatchHistoryItem.formatDuration(widget.initialPositionSeconds)}';
+        Timer(const Duration(seconds: 3), () {
+          if (mounted) setState(() => _resumeBanner = null);
+        });
+      }
+      await controller.setPlaybackSpeed(_speed);
+      await controller.play();
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _showControls = true;
+        });
+        _scheduleHideControls();
+      }
+    } catch (_) {
+      controller.removeListener(_onNativeTick);
+      await controller.dispose();
+      _nativeController = null;
+      if (!mounted) return;
+      _fallbackToWebView();
+    }
+  }
+
+  void _fallbackToWebView() {
+    final fallbackTarget = (widget.url ?? '').trim().isNotEmpty
+        ? widget.url!.trim()
+        : ((widget.page ?? '').trim().isNotEmpty
+              ? widget.page!.trim()
+              : _verifySrc);
+    setState(() {
+      _usingNative = false;
+      _nativeFailed = true;
+      _loading = true;
+    });
+    if (_webController == null) {
+      _current = fallbackTarget;
+      _initWebView(fallbackTarget);
+    } else {
+      setState(() => _loading = false);
+    }
+  }
+
+  void _onNativeTick() {
+    if (!mounted) return;
+    final c = _nativeController;
+    if (c == null || !c.value.isInitialized) return;
+    _lastPositionSeconds = c.value.position.inSeconds;
+    _lastDurationSeconds = c.value.duration.inSeconds;
+    setState(() {});
+  }
+
+  void _initWebView(String targetUrl) {
     final controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..addJavaScriptChannel(
+        'CinevaPlayer',
+        onMessageReceived: (message) {
+          final text = message.message;
+          if (text.startsWith('SRC::')) {
+            final srcUrl = text.substring(5).trim();
+            if (!_nativeFailed &&
+                !_usingNative &&
+                PlayerScreen.isDirectVideoStream(srcUrl)) {
+              _detectedStreamUrl = srcUrl;
+              _startNativePlayer(srcUrl);
+            }
+          } else if (text.startsWith('TIME::')) {
+            final parts = text.split('::');
+            if (parts.length >= 3) {
+              final pos = int.tryParse(parts[1]) ?? 0;
+              final dur = int.tryParse(parts[2]) ?? 0;
+              if (dur > 0) {
+                _lastPositionSeconds = pos;
+                _lastDurationSeconds = dur;
+              }
+            }
+          }
+        },
+      )
       ..setNavigationDelegate(
         NavigationDelegate(
           onProgress: (_) {},
@@ -180,21 +405,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
             _maybeSwapToStream();
           },
           onWebResourceError: (_) {
-            if (mounted) _loading = false;
+            if (mounted) setState(() => _loading = false);
           },
           onNavigationRequest: _shouldBlock,
         ),
       );
-    _controller = controller;
+    _webController = controller;
 
-    final load = _current!;
-    final referer = load.contains(RegExp('nontondrama\\.(my|click|vip)|lk21online\\.de'))
-        ? _ndReferer
-        : _lk21Referer;
-    controller.loadRequest(Uri.parse(load), headers: {'Referer': referer});
+    final referer = AppConfig.instance.refererForUrl(targetUrl);
+    controller.loadRequest(Uri.parse(targetUrl), headers: {'Referer': referer});
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _controller.runJavaScript(_adBlockJs);
+      _webController?.runJavaScript(_adBlockJs);
     });
   }
 
@@ -213,10 +435,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     ).hasMatch(u);
     if (bad) return NavigationDecision.prevent;
     if (u.contains('about:blank')) return NavigationDecision.navigate;
-    final ok = RegExp(
-      r'(lk21official\.cc|lk21\.de|videonode\.de|nontondrama\.(my|click|vip)|lk21online\.de|\.js|\.css|data:|blob:)',
-    ).hasMatch(u);
-    if (request.isMainFrame && !ok) {
+    if (request.isMainFrame && !AppConfig.instance.isAllowedPlayerUrl(u)) {
       if (!RegExp(r'(moovweb\.google\.cn|\.mp4|\.m3u8|\.ts\?|\.ts$|\.ts)')
           .hasMatch(u)) {
         return NavigationDecision.prevent;
@@ -226,8 +445,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   void _runCut() {
-    _controller.runJavaScript(_playerCss);
-    _controller.runJavaScript(_cutJs);
+    _webController?.runJavaScript(_playerCss);
+    _webController?.runJavaScript(_cutJs);
   }
 
   void _maybeSwapToStream() {
@@ -239,11 +458,70 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final js =
         '(function(){ var t=${_quote(url)};'
         '(function(){ var f=document.querySelector(\'iframe[src*="videonode"],iframe[src*="iframe3"],iframe[src*="turbovip"],iframe[src*="hydrax"],iframe[src*="player"]\'); if(f){f.src=t;} else {var n=document.createElement(\'iframe\');n.src=t;n.setAttribute(\'allowfullscreen\',\'true\');n.setAttribute(\'allow\',\'autoplay; encrypted-media; fullscreen\');n.style.position=\'fixed\';n.style.inset=\'0\';n.style.width=\'100vw\';n.style.height=\'100vh\';n.style.border=\'0\';n.style.zIndex=\'9998\';document.body.appendChild(n);} })(); })();';
-    _controller.runJavaScript(js);
+    _webController?.runJavaScript(js);
   }
 
   String _quote(String s) {
     return "'${s.replaceAll(r'\', r'\\').replaceAll("'", r"\'")}'";
+  }
+
+  void _saveProgress({required bool syncRemote}) {
+    final mediaId = widget.mediaId;
+    if (mediaId == null || mediaId.isEmpty) return;
+    if (_lastPositionSeconds <= 0 && _lastDurationSeconds <= 0) return;
+
+    WatchHistoryStore.instance.updateProgress(
+      id: mediaId,
+      positionSeconds: _lastPositionSeconds,
+      durationSeconds: _lastDurationSeconds,
+      season: widget.type == 'series' ? widget.season : null,
+      episode: widget.type == 'series' ? widget.episode : null,
+      syncRemote: syncRemote,
+    );
+  }
+
+  void _scheduleHideControls() {
+    _hideControlsTimer?.cancel();
+    if (!_usingNative) return;
+    _hideControlsTimer = Timer(const Duration(seconds: 4), () {
+      final playing = _nativeController?.value.isPlaying ?? false;
+      if (mounted && playing) {
+        setState(() => _showControls = false);
+      }
+    });
+  }
+
+  void _toggleControls() {
+    setState(() => _showControls = !_showControls);
+    if (_showControls) _scheduleHideControls();
+  }
+
+  Future<void> _seekBy(int deltaSeconds) async {
+    final c = _nativeController;
+    if (c == null || !c.value.isInitialized) return;
+    final total = c.value.duration;
+    final target = c.value.position + Duration(seconds: deltaSeconds);
+    final clamped = target < Duration.zero
+        ? Duration.zero
+        : (target > total ? total : target);
+    await c.seekTo(clamped);
+    _scheduleHideControls();
+  }
+
+  Future<void> _cycleSpeed() async {
+    final nextIndex = (_speeds.indexOf(_speed) + 1) % _speeds.length;
+    final nextSpeed = _speeds[nextIndex];
+    setState(() => _speed = nextSpeed);
+    await _nativeController?.setPlaybackSpeed(nextSpeed);
+    _scheduleHideControls();
+  }
+
+  void _triggerNextEpisode() {
+    final cb = widget.onNextEpisode;
+    if (cb == null) return;
+    _saveProgress(syncRemote: true);
+    Navigator.of(context).pop();
+    cb();
   }
 
   @override
@@ -253,7 +531,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
       body: SafeArea(
         child: Stack(
           children: [
-            Positioned.fill(child: WebViewWidget(controller: _controller)),
+            if (_usingNative)
+              _buildNativePlayer()
+            else if (_webController != null)
+              Positioned.fill(child: WebViewWidget(controller: _webController!)),
             if (_loading)
               const Positioned.fill(
                 child: ColoredBox(
@@ -277,18 +558,315 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   ),
                 ),
               ),
-            Positioned(
-              top: AppSpacing.sm,
-              left: AppSpacing.sm,
-              child: CinemaIconButton(
+            if (!_usingNative) _buildWebViewOverlayButtons(),
+            if (_resumeBanner != null)
+              Positioned(
+                top: 64,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                      vertical: AppSpacing.sm,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xCC050B14),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      border: Border.all(
+                        color: AppColors.primarySoft.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Text(
+                      _resumeBanner!,
+                      style: AppType.bodySmall.copyWith(color: AppColors.text),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWebViewOverlayButtons() {
+    return Stack(
+      children: [
+        Positioned(
+          top: AppSpacing.sm,
+          left: AppSpacing.sm,
+          right: AppSpacing.sm,
+          child: Row(
+            children: [
+              CinemaIconButton(
                 icon: Icons.close_rounded,
                 tooltip: 'Tutup pemutar',
                 onPressed: () => Navigator.of(context).pop(),
                 iconSize: 22,
               ),
-            ),
-          ],
+              if (widget.title != null && widget.title!.isNotEmpty) ...[
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    widget.type == 'series' && widget.season > 0
+                        ? '${widget.title} · S${widget.season} E${widget.episode}'
+                        : widget.title!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.bodySmall.copyWith(
+                      color: AppColors.text,
+                      fontWeight: FontWeight.w600,
+                      shadows: const [
+                        Shadow(color: Colors.black, blurRadius: 8),
+                      ],
+                    ),
+                  ),
+                ),
+              ] else
+                const Spacer(),
+              CinemaIconButton(
+                icon: _landscape
+                    ? Icons.fullscreen_exit_rounded
+                    : Icons.fullscreen_rounded,
+                tooltip: _landscape ? 'Mode potret' : 'Layar penuh lanskap',
+                onPressed: _toggleOrientation,
+                iconSize: 20,
+              ),
+            ],
+          ),
         ),
+        if (widget.hasNextEpisode && widget.onNextEpisode != null)
+          Positioned(
+            right: AppSpacing.md,
+            bottom: AppSpacing.lg,
+            child: FilledButton.icon(
+              onPressed: _triggerNextEpisode,
+              icon: const Icon(Icons.skip_next_rounded, size: 20),
+              label: const Text('Episode berikutnya'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary.withValues(alpha: 0.92),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.sm + 2,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildNativePlayer() {
+    final c = _nativeController;
+    if (c == null || !c.value.isInitialized) {
+      return const SizedBox.expand();
+    }
+    final duration = c.value.duration;
+    final position = c.value.position;
+    final maxMs = duration.inMilliseconds > 0
+        ? duration.inMilliseconds.toDouble()
+        : 1.0;
+    final posMs = position.inMilliseconds.clamp(0, maxMs.toInt()).toDouble();
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _toggleControls,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Center(
+            child: AspectRatio(
+              aspectRatio: c.value.aspectRatio > 0
+                  ? c.value.aspectRatio
+                  : 16 / 9,
+              child: VideoPlayer(c),
+            ),
+          ),
+          if (_showControls)
+            Container(
+              color: Colors.black.withValues(alpha: 0.44),
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    child: Row(
+                      children: [
+                        CinemaIconButton(
+                          icon: Icons.close_rounded,
+                          tooltip: 'Tutup pemutar',
+                          onPressed: () => Navigator.of(context).pop(),
+                          iconSize: 22,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            widget.type == 'series' && widget.season > 0
+                                ? '${widget.title ?? ''} · S${widget.season} E${widget.episode}'
+                                : (widget.title ?? ''),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppType.body.copyWith(
+                              color: AppColors.text,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _cycleSpeed,
+                          child: Text(
+                            '${_speed}x',
+                            style: AppType.bodySmall.copyWith(
+                              color: AppColors.text,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        if (_detectedStreamUrl != null)
+                          CinemaIconButton(
+                            icon: Icons.web_rounded,
+                            tooltip: 'Buka pemutar web',
+                            onPressed: _fallbackToWebView,
+                            iconSize: 19,
+                          ),
+                        const SizedBox(width: 4),
+                        CinemaIconButton(
+                          icon: _landscape
+                              ? Icons.fullscreen_exit_rounded
+                              : Icons.fullscreen_rounded,
+                          tooltip: _landscape
+                              ? 'Mode potret'
+                              : 'Layar penuh lanskap',
+                          onPressed: _toggleOrientation,
+                          iconSize: 20,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Spacer(),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      CinemaIconButton(
+                        icon: Icons.replay_10_rounded,
+                        tooltip: 'Mundur 10 detik',
+                        onPressed: () => _seekBy(-10),
+                        size: 54,
+                        iconSize: 28,
+                      ),
+                      const SizedBox(width: AppSpacing.xl),
+                      Material(
+                        color: AppColors.primary,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () {
+                            if (c.value.isPlaying) {
+                              c.pause();
+                              _hideControlsTimer?.cancel();
+                            } else {
+                              c.play();
+                              _scheduleHideControls();
+                            }
+                            setState(() {});
+                          },
+                          child: SizedBox(
+                            width: 64,
+                            height: 64,
+                            child: Icon(
+                              c.value.isPlaying
+                                  ? Icons.pause_rounded
+                                  : Icons.play_arrow_rounded,
+                              color: AppColors.text,
+                              size: 38,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.xl),
+                      CinemaIconButton(
+                        icon: Icons.forward_10_rounded,
+                        tooltip: 'Maju 10 detik',
+                        onPressed: () => _seekBy(10),
+                        size: 54,
+                        iconSize: 28,
+                      ),
+                    ],
+                  ),
+                  const Spacer(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      0,
+                      AppSpacing.lg,
+                      AppSpacing.lg,
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              WatchHistoryItem.formatDuration(
+                                position.inSeconds,
+                              ),
+                              style: AppType.bodySmall.copyWith(
+                                color: AppColors.text,
+                              ),
+                            ),
+                            const Spacer(),
+                            if (widget.hasNextEpisode &&
+                                widget.onNextEpisode != null)
+                              TextButton.icon(
+                                onPressed: _triggerNextEpisode,
+                                icon: const Icon(
+                                  Icons.skip_next_rounded,
+                                  color: AppColors.primarySoft,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  'Episode berikutnya',
+                                  style: AppType.bodySmall.copyWith(
+                                    color: AppColors.primarySoft,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            Text(
+                              WatchHistoryItem.formatDuration(
+                                duration.inSeconds,
+                              ),
+                              style: AppType.bodySmall.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        SliderTheme(
+                          data: SliderTheme.of(context).copyWith(
+                            activeTrackColor: AppColors.primary,
+                            inactiveTrackColor: Colors.white.withValues(
+                              alpha: 0.24,
+                            ),
+                            thumbColor: AppColors.primarySoft,
+                            trackHeight: 3,
+                          ),
+                          child: Slider(
+                            value: posMs,
+                            min: 0,
+                            max: maxMs,
+                            onChanged: (v) {
+                              c.seekTo(Duration(milliseconds: v.round()));
+                              _scheduleHideControls();
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
