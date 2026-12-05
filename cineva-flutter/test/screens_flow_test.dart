@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:cineva_flutter/api/api_client.dart';
 import 'package:cineva_flutter/api/groq_client.dart';
@@ -14,8 +15,10 @@ import 'package:cineva_flutter/stores/chat_store.dart';
 import 'package:cineva_flutter/stores/search_history_store.dart';
 import 'package:cineva_flutter/stores/watch_history_store.dart';
 import 'package:cineva_flutter/theme/app_theme.dart';
+import 'package:cineva_flutter/utils/avatar_helper.dart';
 import 'package:cineva_flutter/widgets/continue_watching_row.dart';
 import 'package:cineva_flutter/widgets/movie_recommendations.dart';
+import 'package:cineva_flutter/widgets/user_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -390,5 +393,73 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Ubah nama tampilan'), findsNothing);
     semantics.dispose();
+  });
+
+  test('AvatarHelper encodes and decodes data URIs safely', () {
+    final sample = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10]);
+    final encoded = AvatarHelper.encodeJpegDataUri(sample);
+    expect(encoded, startsWith('data:image/jpeg;base64,'));
+    expect(AvatarHelper.decodeDataUri(encoded), equals(sample));
+    expect(AvatarHelper.decodeDataUri(null), isNull);
+    expect(AvatarHelper.decodeDataUri('https://example.com/a.jpg'), isNull);
+    expect(AvatarHelper.decodeDataUri('data:image/jpeg;base64,'), isNull);
+    expect(AvatarHelper.decodeDataUri('data:image/jpeg;base64,%%%'), isNull);
+  });
+
+  testWidgets('UserAvatar renders decoded image or initial fallback', (
+    tester,
+  ) async {
+    const oneByOnePng =
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
+    await tester.pumpWidget(
+      _wrapApp(const Scaffold(body: Center(child: UserAvatar(initial: 'R')))),
+    );
+    expect(find.text('R'), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
+
+    await tester.pumpWidget(
+      _wrapApp(
+        const Scaffold(
+          body: Center(
+            child: UserAvatar(initial: 'R', avatarUrl: oneByOnePng),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(Image), findsOneWidget);
+  });
+
+  testWidgets('MyListScreen avatar chooser opens and validates/cancels URL dialog', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_wrapApp(const MyListScreen()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel('Buka menu akun'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Foto profil'), findsOneWidget);
+    await tester.tap(find.text('Foto profil'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Gunakan Tautan Foto'), findsOneWidget);
+    await tester.tap(find.text('Gunakan Tautan Foto'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tautan Foto Profil'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), 'ftp://invalid.test/a.jpg');
+    await tester.tap(find.text('Simpan'));
+    await tester.pump();
+    expect(
+      find.text('Gunakan URL diawali http:// atau https://'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Batal'));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpAndSettle();
+    expect(find.text('Tautan Foto Profil'), findsNothing);
   });
 }

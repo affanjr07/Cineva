@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../data/home_slides.dart';
 import '../models/models.dart';
+import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/routes.dart';
 import '../widgets/banner_carousel.dart';
@@ -13,6 +14,7 @@ import '../widgets/continue_watching_row.dart';
 import '../widgets/movie_recommendations.dart';
 import '../widgets/movie_row.dart';
 import '../widgets/states.dart';
+import '../widgets/user_avatar.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -260,12 +262,33 @@ class _HomeHeader extends StatelessWidget {
             iconSize: 19,
           ),
           const SizedBox(width: AppSpacing.sm),
-          CinemaIconButton(
-            icon: Icons.person_outline_rounded,
-            tooltip: 'Buka akun dan daftar saya',
-            onPressed: onOpenMyList,
-            size: 42,
-            iconSize: 19,
+          ListenableBuilder(
+            listenable: AuthService.instance,
+            builder: (context, _) {
+              final auth = AuthService.instance;
+              final avatarUrl = auth.avatarUrl;
+              if (avatarUrl == null || avatarUrl.isEmpty) {
+                return CinemaIconButton(
+                  icon: Icons.person_outline_rounded,
+                  tooltip: 'Buka akun dan daftar saya',
+                  onPressed: onOpenMyList,
+                  size: 42,
+                  iconSize: 19,
+                );
+              }
+              final name = auth.displayName.trim();
+              final initial = name.isEmpty
+                  ? '?'
+                  : name.substring(0, 1).toUpperCase();
+              return UserAvatar(
+                initial: initial,
+                avatarUrl: avatarUrl,
+                size: 42,
+                radius: 21,
+                semanticsLabel: 'Buka akun dan daftar saya',
+                onTap: onOpenMyList,
+              );
+            },
           ),
         ],
       ),

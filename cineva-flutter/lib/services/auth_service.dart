@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../utils/avatar_helper.dart';
 import 'supabase_config.dart';
 
 enum AuthStatus { unconfigured, ready, failed }
@@ -16,10 +18,13 @@ class AuthService extends ChangeNotifier {
 
   static const resetRedirectUrl = 'cineva://reset-callback';
 
+  static const _avatarCachePrefix = '@cineva_avatar_';
+
   AuthStatus _status = AuthStatus.unconfigured;
   SupabaseClient? _client;
   String? _configurationIssue;
   String? _profileFullName;
+  String? _profileAvatarUrl;
   String? _profileUserId;
 
   bool get isReady => _status == AuthStatus.ready;
@@ -45,10 +50,47 @@ class AuthService extends ChangeNotifier {
     return 'Pengguna Cineva';
   }
 
+  String? get avatarUrl {
+    final userId = currentUser?.id;
+    if (userId != null && _profileUserId == userId) {
+      final profileAvatar = _profileAvatarUrl?.trim() ?? '';
+      if (profileAvatar.isNotEmpty) return profileAvatar;
+    }
+    final metadataAvatar = currentUser?.userMetadata?['avatar_url'];
+    final fallback = metadataAvatar?.toString().trim() ?? '';
+    return fallback.isNotEmpty ? fallback : null;
+  }
+
   void clearCachedProfile() {
     _profileFullName = null;
+    _profileAvatarUrl = null;
     _profileUserId = null;
     notifyListeners();
+  }
+
+  Future<void> _persistAvatarCache(String userId, String? url) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = '$_avatarCachePrefix$userId';
+      if (url == null || url.trim().isEmpty) {
+        await prefs.remove(key);
+      } else {
+        await prefs.setString(key, url.trim());
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _loadLocalAvatarCache(String userId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final cached = prefs.getString('$_avatarCachePrefix$userId')?.trim();
+      if (currentUser?.id != userId) return;
+      if (cached != null && cached.isNotEmpty && (_profileAvatarUrl ?? '').isEmpty) {
+        _profileUserId = userId;
+        _profileAvatarUrl = cached;
+        notifyListeners();
+      }
+    } catch (_) {}
   }
 
   Future<void> initialize() async {
@@ -92,18 +134,23 @@ class AuthService extends ChangeNotifier {
       clearCachedProfile();
       return;
     }
+    await _loadLocalAvatarCache(user.id);
     try {
       final row = await client
           .from('profiles')
-          .select('full_name')
+          .select('full_name, avatar_url')
           .eq('id', user.id)
           .maybeSingle();
       if (currentUser?.id != user.id) return;
       _profileUserId = user.id;
       _profileFullName = row?['full_name'] as String?;
+      final remoteAvatar = (row?['avatar_url'] as String?)?.trim();
+      _profileAvatarUrl =
+          (remoteAvatar != null && remoteAvatar.isNotEmpty) ? remoteAvatar : null;
+      await _persistAvatarCache(user.id, _profileAvatarUrl);
       notifyListeners();
     } catch (_) {
-      // Keep metadata fallback if profiles table query fails or is offline.
+      // Keep local/metadata fallback if profiles table query fails or is offline.
     }
   }
 
@@ -154,6 +201,36 @@ class AuthService extends ChangeNotifier {
     _profileFullName = trimmed;
     notifyListeners();
   }
+
+  Future<void> updateAvatarBytes(Uint8List jpegBytes) async {
+    final dataUri = AvatarHelper.encodeJpegDataUri(jpegBytes);
+    await updateAvatarUrl(dataUri);
+  }
+
+  Future<void> updateAvatarUrl(String? url) async {
+    final client = _requireClient();
+    final user = currentUser;
+    if (user == null) {
+      throw StateError('Tidak ada pengguna yang sedang masuk.');
+    }
+    final trimmed = url?.trim();
+    final nextValue = (trimmed != null && trimmed.isNotEmpty) ? trimmed : null;
+    final nameToKeep =
+        _profileFullName?.trim().isNotEmpty == true ? _profileFullName!.trim() : displayName;
+
+    await client.from('profiles').upsert({
+      'id': user.id,
+      'full_name': nameToKeep,
+      'avatar_url': nextValue,
+    });
+    _profileUserId = user.id;
+    _profileFullName = nameToKeep;
+    _profileAvatarUrl = nextValue;
+    await _persistAvatarCache(user.id, nextValue);
+    notifyListeners();
+  }
+
+  Future<void> removeAvatar() => updateAvatarUrl(null);
 
   Future<void> updatePassword({required String newPassword}) async {
     await _requireClient().auth.updateUser(

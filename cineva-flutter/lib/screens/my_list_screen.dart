@@ -11,9 +11,11 @@ import '../services/auth_service.dart';
 import '../stores/bookmark_store.dart';
 import '../stores/watch_history_store.dart';
 import '../theme/app_theme.dart';
+import '../utils/avatar_helper.dart';
 import '../utils/routes.dart';
 import '../widgets/cinema_ui.dart';
 import '../widgets/states.dart';
+import '../widgets/user_avatar.dart';
 
 class MyListScreen extends StatefulWidget {
   const MyListScreen({super.key, this.onExplore});
@@ -38,6 +40,7 @@ class _MyListScreenState extends State<MyListScreen> {
   late final _libraryListenable = Listenable.merge([
     BookmarkStore.instance,
     WatchHistoryStore.instance,
+    AuthService.instance,
   ]);
 
   String get _accountInitial {
@@ -146,6 +149,7 @@ class _MyListScreenState extends State<MyListScreen> {
                   subtitle: subtitle,
                   trailing: _AccountButton(
                     initial: _accountInitial,
+                    avatarUrl: AuthService.instance.avatarUrl,
                     onTap: _showAccountSheet,
                   ),
                 ),
@@ -310,14 +314,136 @@ class _MyListScreenState extends State<MyListScreen> {
     }
   }
 
+  Future<void> _pickAvatarFromGallery() async {
+    try {
+      final bytes = await AvatarHelper.pickFromGallery();
+      if (bytes == null) return;
+      await AuthService.instance.updateAvatarBytes(bytes);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Foto profil diperbarui.')),
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is Exception
+                ? error.toString().replaceFirst('Exception: ', '')
+                : AuthService.instance.friendlyError(error),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _editAvatarByUrl() async {
+    final current = AuthService.instance.avatarUrl ?? '';
+    final updated = await showDialog<bool>(
+      context: context,
+      builder: (_) => _AvatarUrlDialog(
+        initialUrl: current.startsWith('http') ? current : '',
+      ),
+    );
+    if (updated == true && mounted) {
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Foto profil diperbarui.')),
+      );
+    }
+  }
+
+  Future<void> _removeAvatar() async {
+    try {
+      await AuthService.instance.removeAvatar();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Foto profil dihapus.')),
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AuthService.instance.friendlyError(error))),
+      );
+    }
+  }
+
+  Future<void> _openAvatarChooser() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (sheetContext) {
+        final hasAvatar = AuthService.instance.avatarUrl != null;
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              AppSpacing.xs,
+              AppSpacing.xl,
+              AppSpacing.xl,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'FOTO PROFIL',
+                  style: AppType.caption.copyWith(color: AppColors.primarySoft),
+                ),
+                const SizedBox(height: 2),
+                const Text('Pilih sumber foto', style: AppType.h3),
+                const SizedBox(height: AppSpacing.lg),
+                if (AvatarHelper.supportsGalleryPicker) ...[
+                  _DrawerMenuItem(
+                    icon: Icons.photo_library_outlined,
+                    title: 'Pilih dari Galeri',
+                    subtitle: 'Ambil foto dari penyimpanan perangkat',
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      _pickAvatarFromGallery();
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
+                _DrawerMenuItem(
+                  icon: Icons.link_rounded,
+                  title: 'Gunakan Tautan Foto',
+                  subtitle: 'Tempel URL gambar (http/https)',
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _editAvatarByUrl();
+                  },
+                ),
+                if (hasAvatar) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  _DrawerMenuItem(
+                    icon: Icons.delete_outline_rounded,
+                    title: 'Hapus Foto Profil',
+                    subtitle: 'Kembalikan ke inisial nama',
+                    destructive: true,
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      _removeAvatar();
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _showAccountSheet() async {
     final auth = AuthService.instance;
     await auth.refreshProfile();
     if (!mounted) return;
-    final name = auth.displayName;
-    final email = auth.currentUser?.email ?? '';
-    final savedCount = BookmarkStore.instance.items.length;
-    final historyCount = WatchHistoryStore.instance.items.length;
     final drawerWidth = math.min(
       MediaQuery.sizeOf(context).width * 0.84,
       340.0,
@@ -349,211 +475,256 @@ class _MyListScreenState extends State<MyListScreen> {
               ),
               child: SafeArea(
                 left: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.xl,
-                    AppSpacing.lg,
-                    AppSpacing.xl,
-                    AppSpacing.xl,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
+                child: ListenableBuilder(
+                  listenable: Listenable.merge([
+                    auth,
+                    BookmarkStore.instance,
+                    WatchHistoryStore.instance,
+                  ]),
+                  builder: (context, _) {
+                    final name = auth.displayName;
+                    final email = auth.currentUser?.email ?? '';
+                    final savedCount = BookmarkStore.instance.items.length;
+                    final historyCount = WatchHistoryStore.instance.items.length;
+                    final initial = name.trim().isEmpty
+                        ? '?'
+                        : name.trim().substring(0, 1).toUpperCase();
+
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.xl,
+                        AppSpacing.lg,
+                        AppSpacing.xl,
+                        AppSpacing.xl,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'AKUN',
-                                  style: AppType.caption.copyWith(
-                                    color: AppColors.primarySoft,
-                                  ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'AKUN',
+                                      style: AppType.caption.copyWith(
+                                        color: AppColors.primarySoft,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    const Text(
+                                      'Profil Saya',
+                                      style: AppType.h3,
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: 2),
-                                const Text('Profil Saya', style: AppType.h3),
+                              ),
+                              CinemaIconButton(
+                                icon: Icons.close_rounded,
+                                tooltip: 'Tutup menu akun',
+                                size: 42,
+                                iconSize: 20,
+                                onPressed: () =>
+                                    Navigator.of(dialogContext).pop(),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.xl),
+                          Expanded(
+                            child: SingleChildScrollView(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                          Container(
+                            padding: const EdgeInsets.all(AppSpacing.lg),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  AppColors.surfaceLight,
+                                  AppColors.surfaceHigh.withValues(alpha: 0.85),
+                                ],
+                              ),
+                              borderRadius: BorderRadius.circular(AppRadius.xl),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Column(
+                              children: [
+                                Row(
+                                  children: [
+                                    UserAvatar(
+                                      initial: initial,
+                                      avatarUrl: auth.avatarUrl,
+                                      size: 58,
+                                      radius: AppRadius.lg,
+                                      glow: true,
+                                      semanticsLabel: 'Ubah foto profil',
+                                      onTap: () {
+                                        Navigator.of(dialogContext).pop();
+                                        _openAvatarChooser();
+                                      },
+                                      badge: Container(
+                                        width: 22,
+                                        height: 22,
+                                        decoration: BoxDecoration(
+                                          color: AppColors.primary,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: AppColors.surface,
+                                            width: 2,
+                                          ),
+                                        ),
+                                        child: const Icon(
+                                          Icons.camera_alt_rounded,
+                                          size: 11,
+                                          color: AppColors.text,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpacing.md),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: AppType.title.copyWith(
+                                              fontSize: 17,
+                                            ),
+                                          ),
+                                          if (email.isNotEmpty) ...[
+                                            const SizedBox(height: 3),
+                                            Text(
+                                              email,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: AppType.bodySmall,
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: AppSpacing.lg),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _DrawerStatPill(
+                                        label: 'Tersimpan',
+                                        value: '$savedCount',
+                                        onTap: () {
+                                          Navigator.of(dialogContext).pop();
+                                          if (mounted) {
+                                            setState(() => _selectedTab = 0);
+                                          }
+                                        },
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpacing.sm),
+                                    Expanded(
+                                      child: _DrawerStatPill(
+                                        label: 'Riwayat',
+                                        value: '$historyCount',
+                                        onTap: () {
+                                          Navigator.of(dialogContext).pop();
+                                          if (mounted) {
+                                            setState(() => _selectedTab = 1);
+                                          }
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ],
                             ),
                           ),
-                          CinemaIconButton(
-                            icon: Icons.close_rounded,
-                            tooltip: 'Tutup menu akun',
-                            size: 42,
-                            iconSize: 20,
-                            onPressed: () => Navigator.of(dialogContext).pop(),
+                          const SizedBox(height: AppSpacing.xxl),
+                          Text(
+                            'PENGATURAN AKUN',
+                            style: AppType.caption.copyWith(
+                              color: AppColors.textMuted,
+                              fontSize: 9.5,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          _DrawerMenuItem(
+                            icon: Icons.photo_camera_outlined,
+                            title: 'Foto profil',
+                            subtitle: 'Pilih dari galeri atau tautan',
+                            onTap: () {
+                              Navigator.of(dialogContext).pop();
+                              _openAvatarChooser();
+                            },
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          _DrawerMenuItem(
+                            icon: Icons.edit_outlined,
+                            title: 'Ubah nama',
+                            subtitle: 'Perbarui nama tampilan profil',
+                            onTap: () {
+                              Navigator.of(dialogContext).pop();
+                              _editProfileName();
+                            },
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          _DrawerMenuItem(
+                            icon: Icons.lock_reset_rounded,
+                            title: 'Kata sandi',
+                            subtitle: 'Ganti kata sandi akun kamu',
+                            onTap: () {
+                              Navigator.of(dialogContext).pop();
+                              Navigator.of(this.context).push(
+                                cinevaPageRoute(const ResetPasswordScreen()),
+                              );
+                            },
+                          ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              Navigator.of(dialogContext).pop();
+                              try {
+                                await auth.signOut();
+                              } catch (error) {
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(this.context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(auth.friendlyError(error)),
+                                  ),
+                                );
+                              }
+                            },
+                            icon: const Icon(Icons.logout_rounded, size: 19),
+                            label: const Text('Keluar'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.error,
+                              side: BorderSide(
+                                color: AppColors.error.withValues(alpha: 0.42),
+                              ),
+                              backgroundColor: AppColors.error.withValues(
+                                alpha: 0.08,
+                              ),
+                              minimumSize: const Size(48, 54),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.lg,
+                                ),
+                              ),
+                            ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: AppSpacing.xl),
-                      Container(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              AppColors.surfaceLight,
-                              AppColors.surfaceHigh.withValues(alpha: 0.85),
-                            ],
-                          ),
-                          borderRadius: BorderRadius.circular(AppRadius.xl),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Column(
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  width: 54,
-                                  height: 54,
-                                  decoration: BoxDecoration(
-                                    gradient: AppGradients.accentGlow,
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadius.lg,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: AppColors.primary.withValues(
-                                          alpha: 0.28,
-                                        ),
-                                        blurRadius: 16,
-                                        offset: const Offset(0, 6),
-                                      ),
-                                    ],
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: Text(
-                                    _accountInitial,
-                                    style: AppType.h2.copyWith(
-                                      color: AppColors.text,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: AppSpacing.md),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AppType.title.copyWith(
-                                          fontSize: 17,
-                                        ),
-                                      ),
-                                      if (email.isNotEmpty) ...[
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          email,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: AppType.bodySmall,
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: AppSpacing.lg),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _DrawerStatPill(
-                                    label: 'Tersimpan',
-                                    value: '$savedCount',
-                                    onTap: () {
-                                      Navigator.of(dialogContext).pop();
-                                      if (mounted) {
-                                        setState(() => _selectedTab = 0);
-                                      }
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                Expanded(
-                                  child: _DrawerStatPill(
-                                    label: 'Riwayat',
-                                    value: '$historyCount',
-                                    onTap: () {
-                                      Navigator.of(dialogContext).pop();
-                                      if (mounted) {
-                                        setState(() => _selectedTab = 1);
-                                      }
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xxl),
-                      Text(
-                        'PENGATURAN AKUN',
-                        style: AppType.caption.copyWith(
-                          color: AppColors.textMuted,
-                          fontSize: 9.5,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      _DrawerMenuItem(
-                        icon: Icons.edit_outlined,
-                        title: 'Ubah nama',
-                        subtitle: 'Perbarui nama tampilan profil',
-                        onTap: () {
-                          Navigator.of(dialogContext).pop();
-                          _editProfileName();
-                        },
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      _DrawerMenuItem(
-                        icon: Icons.lock_reset_rounded,
-                        title: 'Kata sandi',
-                        subtitle: 'Ganti kata sandi akun kamu',
-                        onTap: () {
-                          Navigator.of(dialogContext).pop();
-                          Navigator.of(context).push(
-                            cinevaPageRoute(const ResetPasswordScreen()),
-                          );
-                        },
-                      ),
-                      const Spacer(),
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          Navigator.of(dialogContext).pop();
-                          try {
-                            await auth.signOut();
-                          } catch (error) {
-                            if (!mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(auth.friendlyError(error)),
-                              ),
-                            );
-                          }
-                        },
-                        icon: const Icon(Icons.logout_rounded, size: 19),
-                        label: const Text('Keluar'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.error,
-                          side: BorderSide(
-                            color: AppColors.error.withValues(alpha: 0.42),
-                          ),
-                          backgroundColor: AppColors.error.withValues(
-                            alpha: 0.08,
-                          ),
-                          minimumSize: const Size(48, 54),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.lg),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
               ),
             ),
@@ -664,6 +835,104 @@ class _EditDisplayNameDialogState extends State<_EditDisplayNameDialog> {
   }
 }
 
+class _AvatarUrlDialog extends StatefulWidget {
+  const _AvatarUrlDialog({required this.initialUrl});
+
+  final String initialUrl;
+
+  @override
+  State<_AvatarUrlDialog> createState() => _AvatarUrlDialogState();
+}
+
+class _AvatarUrlDialogState extends State<_AvatarUrlDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialUrl,
+  );
+  final _formKey = GlobalKey<FormState>();
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await AuthService.instance.updateAvatarUrl(_controller.text);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = AuthService.instance.friendlyError(error);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.surface,
+      title: const Text('Tautan Foto Profil', style: AppType.h3),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_error != null) ...[
+              Text(
+                _error!,
+                style: AppType.bodySmall.copyWith(color: AppColors.error),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+            TextFormField(
+              controller: _controller,
+              keyboardType: TextInputType.url,
+              style: AppType.body.copyWith(color: AppColors.text),
+              decoration: const InputDecoration(
+                hintText: 'https://contoh.com/foto.jpg',
+              ),
+              validator: (value) {
+                final raw = (value ?? '').trim();
+                if (raw.isEmpty) return 'Masukkan tautan foto terlebih dahulu.';
+                final uri = Uri.tryParse(raw);
+                if (uri == null ||
+                    !uri.hasScheme ||
+                    (!uri.isScheme('http') && !uri.isScheme('https'))) {
+                  return 'Gunakan URL diawali http:// atau https://';
+                }
+                return null;
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+          child: const Text(
+            'Batal',
+            style: TextStyle(color: AppColors.textMuted),
+          ),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _submit,
+          child: Text(_saving ? 'Menyimpan...' : 'Simpan'),
+        ),
+      ],
+    );
+  }
+}
+
 class _DrawerStatPill extends StatelessWidget {
   const _DrawerStatPill({
     required this.label,
@@ -724,15 +993,18 @@ class _DrawerMenuItem extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.destructive = false,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+  final bool destructive;
 
   @override
   Widget build(BuildContext context) {
+    final accent = destructive ? AppColors.error : AppColors.primarySoft;
     return Material(
       color: AppColors.surfaceLight,
       borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -743,7 +1015,11 @@ class _DrawerMenuItem extends StatelessWidget {
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(
+              color: destructive
+                  ? AppColors.error.withValues(alpha: 0.28)
+                  : AppColors.border,
+            ),
           ),
           child: Row(
             children: [
@@ -751,11 +1027,11 @@ class _DrawerMenuItem extends StatelessWidget {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.14),
+                  color: accent.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 alignment: Alignment.center,
-                child: Icon(icon, size: 19, color: AppColors.primarySoft),
+                child: Icon(icon, size: 19, color: accent),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
@@ -765,7 +1041,7 @@ class _DrawerMenuItem extends StatelessWidget {
                     Text(
                       title,
                       style: AppType.body.copyWith(
-                        color: AppColors.text,
+                        color: destructive ? AppColors.error : AppColors.text,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -779,10 +1055,10 @@ class _DrawerMenuItem extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.chevron_right_rounded,
                 size: 19,
-                color: AppColors.textMuted,
+                color: destructive ? AppColors.error : AppColors.textMuted,
               ),
             ],
           ),
@@ -930,48 +1206,26 @@ class _LibraryTabButton extends StatelessWidget {
 }
 
 class _AccountButton extends StatelessWidget {
-  const _AccountButton({required this.initial, required this.onTap});
+  const _AccountButton({
+    required this.initial,
+    required this.avatarUrl,
+    required this.onTap,
+  });
 
   final String initial;
+  final String? avatarUrl;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      container: true,
-      excludeSemantics: true,
-      label: 'Buka menu akun',
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const CircleBorder(),
-          child: Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              gradient: AppGradients.accent,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.28),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              initial,
-              style: AppType.title.copyWith(
-                color: AppColors.text,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ),
-      ),
+    return UserAvatar(
+      initial: initial,
+      avatarUrl: avatarUrl,
+      size: 48,
+      radius: 24,
+      glow: true,
+      semanticsLabel: 'Buka menu akun',
+      onTap: onTap,
     );
   }
 }
