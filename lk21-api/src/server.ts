@@ -8,6 +8,7 @@ import cors from 'cors';
 import routes from '@/routes';
 
 const app: Application = express();
+app.set('trust proxy', 1);
 
 // middlewares
 app.use(express.urlencoded({ extended: false }));
