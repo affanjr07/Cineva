@@ -18,7 +18,6 @@ class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     this.isActive = true,
-    this.onOpenSearch,
     this.onOpenMyList,
     this.client,
   });
@@ -26,7 +25,6 @@ class HomeScreen extends StatefulWidget {
   /// Tab Home sedang aktif di bottom navigation. Saat false, promo banner
   /// harus berhenti bersuara walau Home masih di dalam IndexedStack.
   final bool isActive;
-  final VoidCallback? onOpenSearch;
   final VoidCallback? onOpenMyList;
   final ApiClient? client;
 
@@ -192,7 +190,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _HomeHeader(
-                    onOpenSearch: widget.onOpenSearch,
                     onOpenMyList: widget.onOpenMyList,
                   ),
                   BannerCarousel(
@@ -233,9 +230,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 }
 
 class _HomeHeader extends StatelessWidget {
-  const _HomeHeader({required this.onOpenSearch, required this.onOpenMyList});
+  const _HomeHeader({required this.onOpenMyList});
 
-  final VoidCallback? onOpenSearch;
   final VoidCallback? onOpenMyList;
 
   @override
@@ -252,14 +248,6 @@ class _HomeHeader extends StatelessWidget {
           const Expanded(
             child: CinevaWordmark(compact: true, tagline: 'NONTON TANPA BATAS'),
           ),
-          CinemaIconButton(
-            icon: Icons.search_rounded,
-            tooltip: 'Cari film dan serial',
-            onPressed: onOpenSearch,
-            size: 42,
-            iconSize: 19,
-          ),
-          const SizedBox(width: AppSpacing.sm),
           CinemaIconButton(
             icon: Icons.person_outline_rounded,
             tooltip: 'Buka akun dan daftar saya',

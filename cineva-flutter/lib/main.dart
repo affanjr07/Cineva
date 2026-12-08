@@ -82,7 +82,6 @@ class _CinevaHomeState extends State<CinevaHome> {
         children: [
           HomeScreen(
             isActive: _index == 0,
-            onOpenSearch: () => setState(() => _index = 2),
             onOpenMyList: () => setState(() => _index = 4),
           ),
           const ExploreScreen(),

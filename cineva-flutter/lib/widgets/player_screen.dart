@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../services/app_config.dart';
 import '../stores/watch_history_store.dart';
@@ -368,6 +369,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _initWebView(String targetUrl) {
     final controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(const Color(0xFF000000));
+    final platform = controller.platform;
+    if (platform is AndroidWebViewController) {
+      platform.setMediaPlaybackRequiresUserGesture(false);
+    }
+    controller
       ..addJavaScriptChannel(
         'CinevaPlayer',
         onMessageReceived: (message) {
