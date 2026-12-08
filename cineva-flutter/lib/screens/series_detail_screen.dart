@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -50,8 +50,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
   String? _error;
   late int _selectedSeason;
   late int _selectedEpisode;
-  bool _showStreams = false;
-  List<StreamSource> _streams = [];
   List<Movie> _similar = [];
 
   @override
@@ -118,8 +116,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     setState(() {
       _selectedSeason = season;
       _selectedEpisode = episode;
-      _showStreams = false;
-      _streams = [];
     });
     await _watch();
   }
@@ -146,12 +142,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
         season: _selectedSeason,
         episode: _selectedEpisode,
       );
-      if (mounted) {
-        setState(() {
-          _streams = urls;
-          _showStreams = true;
-        });
-      }
+
     } catch (_) {
       urls = [];
     }
@@ -196,48 +187,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     );
   }
 
-  void _selectStream(StreamSource stream) {
-    final series = _seriesData;
-    if (series != null) {
-      WatchHistoryStore.instance.addItem(
-        WatchHistoryItem(
-          id: series.id,
-          title: series.title,
-          posterImg: _heroPoster,
-          type: 'series',
-          season: _selectedSeason,
-          episode: _selectedEpisode,
-        ),
-      );
-    }
-    final saved = WatchHistoryStore.instance.itemFor(widget.id);
-    final resumePos =
-        (saved != null &&
-            saved.season == _selectedSeason &&
-            saved.episode == _selectedEpisode)
-        ? saved.positionSeconds
-        : 0;
-    final next = _nextEpisodeTarget();
-
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => PlayerScreen(
-          url: stream.url,
-          page: AppConfig.instance.pageUrlFor(widget.id, isSeries: true),
-          mediaId: widget.id,
-          title: series?.title,
-          type: 'series',
-          season: _selectedSeason,
-          episode: _selectedEpisode,
-          initialPositionSeconds: resumePos,
-          hasNextEpisode: next != null,
-          onNextEpisode: next != null
-              ? () => _playNextEpisode(next.$1, next.$2)
-              : null,
-        ),
-      ),
-    );
-  }
 
   void _openDownloads() {
     final series = _seriesData;
@@ -341,7 +290,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                           context,
                           title: series.title,
                           type: series.type,
-                          extra: series.genres.take(3).join(' · '),
+                          extra: series.genres.take(3).join(' Â· '),
                           url: AppConfig.instance.pageUrlFor(
                             series.id,
                             isSeries: true,
@@ -500,7 +449,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                               setState(() {
                                 _selectedSeason = s.season;
                                 _selectedEpisode = 1;
-                                _showStreams = false;
                               });
                             },
                           );
@@ -554,7 +502,6 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                                     onTap: () {
                                       setState(() {
                                         _selectedEpisode = ep;
-                                        _showStreams = false;
                                       });
                                     },
                                     child: Container(
@@ -614,16 +561,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                       },
                     ),
                   ],
-                  if (_showStreams && _streams.isNotEmpty) ...[
-                    const SizedBox(height: AppSpacing.xxxl),
-                    _section('Pilih server', eyebrow: 'STREAMING'),
-                    ..._streams.map(
-                      (stream) => StreamSourceTile(
-                        stream: stream,
-                        onTap: () => _selectStream(stream),
-                      ),
-                    ),
-                  ],
+
                   if (series.genres.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xxxl),
                     _section('Genre'),

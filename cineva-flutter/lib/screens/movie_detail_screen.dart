@@ -143,32 +143,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     );
   }
 
-  void _selectStream(StreamSource stream) {
-    final movie = _movie;
-    if (movie == null) return;
-    final savedPos =
-        WatchHistoryStore.instance.itemFor(movie.id)?.positionSeconds ?? 0;
-    WatchHistoryStore.instance.addItem(
-      WatchHistoryItem(
-        id: movie.id,
-        title: movie.title,
-        posterImg: _heroPoster,
-        type: 'movie',
-      ),
-    );
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => PlayerScreen(
-          url: stream.url,
-          page: AppConfig.instance.pageUrlFor(movie.id, isSeries: false),
-          mediaId: movie.id,
-          title: movie.title,
-          type: 'movie',
-          initialPositionSeconds: savedPos,
-        ),
-      ),
-    );
-  }
 
   void _openDownloads() {
     final movie = _movie;
@@ -392,16 +366,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                       ),
                     ],
                   ),
-                  if (_streams.isNotEmpty) ...[
-                    const SizedBox(height: AppSpacing.xxxl),
-                    _section('Pilih server', eyebrow: 'STREAMING'),
-                    ..._streams.map(
-                      (stream) => StreamSourceTile(
-                        stream: stream,
-                        onTap: () => _selectStream(stream),
-                      ),
-                    ),
-                  ],
+
                   if (movie.trailerUrl.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xxxl),
                     _section('Trailer resmi', eyebrow: 'TONTON'),
