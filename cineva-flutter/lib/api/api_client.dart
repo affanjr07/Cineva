@@ -48,7 +48,14 @@ class ApiClient {
     final ownsClient = httpClient == null;
     try {
       final res = await client
-          .get(uri, headers: {'Content-Type': 'application/json'})
+          .get(
+            uri,
+            headers: {
+              'Content-Type': 'application/json',
+              'bypass-tunnel-reminder': 'true',
+              'ngrok-skip-browser-warning': 'true',
+            },
+          )
           .timeout(timeout ?? _timeout);
       return _decodeResponse(path, res);
     } on ApiException {
@@ -91,7 +98,11 @@ class ApiClient {
       final res = await client
           .post(
             uri,
-            headers: {'Content-Type': 'application/json; charset=utf-8'},
+            headers: {
+              'Content-Type': 'application/json; charset=utf-8',
+              'bypass-tunnel-reminder': 'true',
+              'ngrok-skip-browser-warning': 'true',
+            },
             body: body == null ? null : jsonEncode(body),
           )
           .timeout(timeout ?? const Duration(seconds: 45));
